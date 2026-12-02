@@ -187,10 +187,8 @@ fn test_fileregion_functions() {
 
     // .text starts at 0x10001000, at file offset 0x1000
     assert_eq!(idb.file_offset(0x10001000), Some(0x1000));
-    assert_eq!(idb.address_at_file_offset(0x1000), Some(0x10001000));
 
     assert_eq!(idb.file_offset(0x99999999), None);
-    assert_eq!(idb.address_at_file_offset(0x9999999), None);
 }
 
 fn main() {

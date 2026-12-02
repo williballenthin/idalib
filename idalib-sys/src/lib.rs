@@ -125,24 +125,6 @@ include_cpp! {
 
     generate!("is_ret_insn")
 
-    // instruction feature flags (CF_*)
-    generate!("CF_STOP")
-    generate!("CF_CHG1")
-    generate!("CF_CHG2")
-    generate!("CF_CHG3")
-    generate!("CF_CHG4")
-    generate!("CF_CHG5")
-    generate!("CF_CHG6")
-    generate!("CF_USE1")
-    generate!("CF_USE2")
-    generate!("CF_USE3")
-    generate!("CF_USE4")
-    generate!("CF_USE5")
-    generate!("CF_USE6")
-    generate!("CF_JUMP")
-    generate!("CF_SHFT")
-    generate!("CF_HLL")
-
     generate!("IRI_EXTENDED")
     generate!("IRI_RET_LITERALLY")
     generate!("IRI_SKIP_RETTARGET")
@@ -325,7 +307,6 @@ include_cpp! {
 
     // ua (we use insn_t, op_t, etc. from pod)
     generate!("decode_insn")
-    generate!("print_insn_mnem")
 
     extern_cpp_type!("insn_t", crate::pod::insn_t)
     extern_cpp_type!("op_t", crate::pod::op_t)
@@ -836,7 +817,6 @@ mod ffix {
         include!("typeinf_extras.h");
         include!("ua_extras.h");
         include!("plugin_extras.h");
-        include!("insn_extras.h");
 
         type c_short = autocxx::c_short;
         type c_int = autocxx::c_int;
@@ -856,8 +836,6 @@ mod ffix {
         type qflow_chart_t = super::ffi::qflow_chart_t;
         type qbasic_block_t = super::ffi::qbasic_block_t;
         type segment_t = super::ffi::segment_t;
-        type insn_t = super::pod::insn_t;
-        type op_t = super::pod::op_t;
 
         // cfuncptr_t
         type qrefcnt_t_cfunc_t_AutocxxConcrete = super::ffi::qrefcnt_t_cfunc_t_AutocxxConcrete;
@@ -1098,30 +1076,8 @@ mod ffix {
         unsafe fn idalib_ph_long_name(ph: *const processor_t) -> String;
         unsafe fn idalib_is_thumb_at(ph: *const processor_t, ea: c_ulonglong) -> bool;
 
-        unsafe fn idalib_get_disasm_line(ea: c_ulonglong) -> String;
         unsafe fn idalib_get_insn_operand(ea: c_ulonglong, n: c_int) -> String;
         unsafe fn idalib_tag_remove(input: &str) -> String;
-
-        // SIB (Scale-Index-Base) decoding functions for x86 operands
-        unsafe fn idalib_sib_base(insn: *const insn_t, op: *const op_t) -> c_int;
-        unsafe fn idalib_sib_index(insn: *const insn_t, op: *const op_t) -> c_int;
-        unsafe fn idalib_sib_scale(op: *const op_t) -> c_int;
-
-        // High-level x86 operand helpers
-        unsafe fn idalib_x86_base_reg(insn: *const insn_t, op: *const op_t) -> c_int;
-        unsafe fn idalib_x86_index_reg(insn: *const insn_t, op: *const op_t) -> c_int;
-        unsafe fn idalib_x86_scale(op: *const op_t) -> c_int;
-        unsafe fn idalib_x86_segment_prefix(insn: *const insn_t) -> c_int;
-        unsafe fn idalib_has_displ(op: *const op_t) -> bool;
-
-        // SIB byte accessors
-        unsafe fn idalib_has_sib(op: *const op_t) -> bool;
-        unsafe fn idalib_get_sib_byte(op: *const op_t) -> u8;
-
-        // Instruction feature functions
-        unsafe fn idalib_get_canon_feature(itype: u16) -> u32;
-        unsafe fn idalib_has_cf_chg(feature: u32, opnum: u32) -> bool;
-        unsafe fn idalib_has_cf_use(feature: u32, opnum: u32) -> bool;
 
         unsafe fn idalib_qflow_graph_getn_block(
             f: *const qflow_chart_t,
@@ -1138,7 +1094,6 @@ mod ffix {
         unsafe fn idalib_segm_bitness(s: *const segment_t) -> u8;
         unsafe fn idalib_segm_type(s: *const segment_t) -> u8;
         unsafe fn idalib_get_fileregion_offset(ea: c_ulonglong) -> i64;
-        unsafe fn idalib_get_fileregion_ea(offset: i64) -> c_ulonglong;
 
         unsafe fn idalib_get_cmt(ea: c_ulonglong, rptble: bool) -> String;
 
@@ -1157,14 +1112,9 @@ mod ffix {
         unsafe fn idalib_find_imm(ea: c_ulonglong, imm: c_uint) -> c_ulonglong;
         unsafe fn idalib_find_defined(ea: c_ulonglong) -> c_ulonglong;
         
-        unsafe fn idalib_bin_search(start_ea: c_ulonglong, end_ea: c_ulonglong, pattern: *const c_char, flags: c_int) -> c_ulonglong;
-        unsafe fn idalib_parse_binpat_str(pattern: *const c_char, out_bytes: &mut Vec<u8>, out_mask: &mut Vec<u8>) -> bool;
-        unsafe fn idalib_find_binary(start_ea: c_ulonglong, end_ea: c_ulonglong, bytes: *const u8, mask: *const u8, len: usize) -> c_ulonglong;
 
         unsafe fn idalib_get_strlist_item_addr(index: usize) -> c_ulonglong;
         unsafe fn idalib_get_strlist_item_length(index: usize) -> usize;
-        unsafe fn idalib_get_strlit_contents(ea: c_ulonglong, len: usize, strtype: i32) -> String;
-        unsafe fn idalib_get_max_strlit_length(ea: c_ulonglong, strtype: i32) -> usize;
 
         unsafe fn idalib_ea2str(ea: c_ulonglong) -> String;
 
@@ -1177,7 +1127,6 @@ mod ffix {
         unsafe fn idalib_get_dword(ea: c_ulonglong) -> u32;
         unsafe fn idalib_get_qword(ea: c_ulonglong) -> u64;
         unsafe fn idalib_get_bytes(ea: c_ulonglong, buf: &mut Vec<u8>) -> Result<usize>;
-        unsafe fn idalib_is_loaded(ea: c_ulonglong) -> bool;
         unsafe fn idalib_is_mapped(ea: c_ulonglong) -> bool;
         unsafe fn idalib_is_stkvar(flags: c_ulonglong, operand_index: i32) -> bool;
 
@@ -1354,7 +1303,7 @@ pub mod segment {
     };
 
     pub use super::ffix::{
-        idalib_get_fileregion_ea, idalib_get_fileregion_offset, idalib_segm_align,
+        idalib_get_fileregion_offset, idalib_segm_align,
         idalib_segm_bitness, idalib_segm_bytes, idalib_segm_name, idalib_segm_perm,
         idalib_segm_type,
     };
@@ -1369,17 +1318,17 @@ pub mod bytes {
     };
     pub use super::ffix::{
         idalib_get_byte, idalib_get_bytes, idalib_get_dword, idalib_get_qword, idalib_get_word,
-        idalib_is_loaded, idalib_is_mapped, idalib_is_stkvar,
+        idalib_is_mapped, idalib_is_stkvar,
     };
 }
 
 pub mod util {
     pub use super::ffi::{
         get_imagebase, is_align_insn, is_basic_block_end, is_call_insn, is_indirect_jump_insn,
-        is_ret_insn, next_head, prev_head, print_insn_mnem, str2reg,
+        is_ret_insn, next_head, prev_head, str2reg,
     };
     pub use super::ffix::{
-        idalib_get_disasm_line, idalib_get_insn_operand, idalib_tag_remove,
+        idalib_get_insn_operand, idalib_tag_remove,
     };
 }
 
@@ -1408,18 +1357,12 @@ pub mod bookmarks {
 }
 
 pub mod search {
-    pub use super::ffix::{
-        idalib_find_defined, idalib_find_imm, idalib_find_text,
-        idalib_bin_search, idalib_parse_binpat_str, idalib_find_binary,
-    };
+    pub use super::ffix::{idalib_find_defined, idalib_find_imm, idalib_find_text};
 }
 
 pub mod strings {
     pub use super::ffi::{build_strlist, clear_strlist, get_strlist_qty};
-    pub use super::ffix::{
-        idalib_get_max_strlit_length, idalib_get_strlist_item_addr, idalib_get_strlist_item_length,
-        idalib_get_strlit_contents,
-    };
+    pub use super::ffix::{idalib_get_strlist_item_addr, idalib_get_strlist_item_length};
 }
 
 pub mod typeinf {
@@ -1442,23 +1385,6 @@ pub mod name {
         is_weak_name,
     };
     pub use super::ffix::idalib_get_ea_name;
-}
-
-pub mod x86 {
-    pub use super::ffix::{
-        idalib_sib_base, idalib_sib_index, idalib_sib_scale, idalib_x86_base_reg,
-        idalib_x86_index_reg, idalib_x86_scale, idalib_x86_segment_prefix, idalib_has_displ,
-        idalib_has_sib, idalib_get_sib_byte,
-    };
-}
-
-pub mod insn_features {
-    pub use super::ffi::{
-        CF_STOP, CF_CHG1, CF_CHG2, CF_CHG3, CF_CHG4, CF_CHG5, CF_CHG6,
-        CF_USE1, CF_USE2, CF_USE3, CF_USE4, CF_USE5, CF_USE6,
-        CF_JUMP, CF_SHFT, CF_HLL,
-    };
-    pub use super::ffix::{idalib_get_canon_feature, idalib_has_cf_chg, idalib_has_cf_use};
 }
 
 pub mod ida {

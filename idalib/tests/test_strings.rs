@@ -1,7 +1,6 @@
 use tempdir::TempDir;
 
 use idalib::idb::IDB;
-use idalib::StringType;
 #[path = "../src/tests.rs"]
 mod tests;
 
@@ -21,13 +20,6 @@ fn open_pma01() -> (TempDir, IDB) {
 
 fn test_get_strings() {
     let (_dir, idb) = open_pma01();
-
-    assert!(idb.is_loaded(0x10026038));
-    assert!(idb.is_mapped(0x10026038));
-
-    let string_content = idb.get_string_at(0x10026038);
-    assert!(string_content.is_some());
-    assert_eq!(string_content.unwrap(), "SADFHUHF");
 
     let strings: Vec<_> = idb.strings().iter().map(|(_, s)| s).collect();
     assert_eq!(
@@ -53,23 +45,6 @@ fn test_get_strings() {
     );
 }
 
-fn test_get_strlit_contents() {
-    let (_dir, idb) = open_pma01();
-
-    let ascii = idb.get_strlit_contents(0x10026038, StringType::C);
-    assert_eq!(ascii.as_deref(), Some("SADFHUHF"));
-
-    let not_utf16 = idb.get_strlit_contents(0x10026038, StringType::C16);
-    assert!(
-        not_utf16.is_none() || not_utf16.as_deref() != Some("SADFHUHF"),
-        "C16 should not decode an ASCII-only string the same way"
-    );
-
-    let not_a_string = idb.get_strlit_contents(0x10001010, StringType::C);
-    assert!(not_a_string.is_none(), "code address should not be a string");
-}
-
 fn main() {
     test_get_strings();
-    test_get_strlit_contents();
 }

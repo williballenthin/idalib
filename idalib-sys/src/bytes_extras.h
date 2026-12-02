@@ -19,10 +19,6 @@ std::size_t idalib_get_bytes(ea_t ea, rust::Vec<rust::u8> &buf) {
   }
 }
 
-bool idalib_is_loaded(ea_t ea) { 
-  return is_loaded(ea); 
-}
-
 bool idalib_is_mapped(ea_t ea) {
   return getseg(ea) != nullptr;
 }

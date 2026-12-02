@@ -34,14 +34,6 @@ bool idalib_is_thumb_at(const processor_t *ph, ea_t ea) {
 
 
 
-rust::String idalib_get_disasm_line(ea_t ea) {
-  qstring buf;
-  if (generate_disasm_line(&buf, ea, GENDSM_REMOVE_TAGS)) {
-    return rust::String(buf.c_str());
-  }
-  return rust::String();
-}
-
 rust::String idalib_get_insn_operand(ea_t ea, int n) {
   qstring buf;
   if (print_operand(&buf, ea, n)) {

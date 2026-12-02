@@ -44,78 +44,7 @@ fn test_find_imm() {
     assert_eq!(idb.find_imm(0x10001000, 0x99999), None);
 }
 
-fn test_find_bytes() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
-    assert_eq!(
-        idb.find_bytes_range(0x10001000..0x10002000, "8B C1 8B 4C"),
-        Some(0x10001000)
-    );
-
-    assert_eq!(
-        idb.find_bytes_range(0x10001000..0x10002000, "8B ?? 8B ??"),
-        Some(0x10001000)
-    );
-
-    assert_eq!(
-        idb.find_bytes_range(0x10001000..0x10002000, "B8 F8 11"),
-        Some(0x10001010)
-    );
-}
-
-fn test_parse_binary_pattern() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
-    let (bytes, mask) = idb.parse_binary_pattern("8B C1 8B 4C").unwrap();
-    assert_eq!(bytes, vec![0x8B, 0xC1, 0x8B, 0x4C]);
-    assert_eq!(mask, vec![0xFF, 0xFF, 0xFF, 0xFF]);
-
-    let (bytes2, mask2) = idb.parse_binary_pattern("8B ?? 8B ??").unwrap();
-    assert_eq!(bytes2, vec![0x8B, 0xFF, 0x8B, 0xFF]);
-    assert_eq!(mask2, vec![0xFF, 0x00, 0xFF, 0x00]);
-}
-
-fn test_find_binary() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
-    let bytes = vec![0x8B, 0xC1, 0x8B, 0x4C];
-    let mask = vec![0xFF, 0xFF, 0xFF, 0xFF];
-    let result = idb.find_binary_range(0x10001000..0x10002000, &bytes, &mask);
-    assert_eq!(result, Some(0x10001000));
-
-    let bytes2 = vec![0x8B, 0x00, 0x8B, 0x00];
-    let mask2 = vec![0xFF, 0x00, 0xFF, 0x00];
-    let result2 = idb.find_binary_range(0x10001000..0x10002000, &bytes2, &mask2);
-    assert_eq!(result2, Some(0x10001000));
-
-    let bytes3 = vec![0xB8, 0xF8, 0x11];
-    let mask3 = vec![0xFF, 0xFF, 0xFF];
-    let result3 = idb.find_binary_range(0x10001000..0x10002000, &bytes3, &mask3);
-    assert_eq!(result3, Some(0x10001010));
-}
-
 fn main() {
     test_find_text();
     test_find_imm();
-    test_find_bytes();
-    test_parse_binary_pattern();
-    test_find_binary();
 }

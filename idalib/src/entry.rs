@@ -96,11 +96,3 @@ impl<'a> Iterator for EntryIterator<'a> {
         (0, Some(remaining))
     }
 }
-
-/// Returns an iterator over all entry points (exports) in the database.
-///
-/// The `_idb` parameter ensures the database is available and ties the
-/// iterator's lifetime to the database.
-pub fn entries(_idb: &IDB) -> EntryIterator<'_> {
-    EntryIterator::new()
-}

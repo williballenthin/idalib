@@ -23,7 +23,6 @@ fn test_get_byte() {
 
     let idb = IDB::open(dst).unwrap();
 
-    assert!(idb.is_loaded(0x10001000));
     assert!(idb.is_mapped(0x10001000));
     assert_eq!(idb.get_byte(0x10001000 + 0), 0x8B);
     assert_eq!(idb.get_byte(0x10001000 + 1), 0xC1);

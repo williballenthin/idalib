@@ -104,7 +104,6 @@ pub use idb::IDB;
 #[cfg(not(feature = "plugin"))]
 pub use idb::IDBOpenOptions;
 pub use license::{LicenseId, is_valid_license, license_id};
-pub use strings::StringType;
 #[cfg(feature = "plugin")]
 pub use plugin::{IDAPlugin, PluginFlags};
 
@@ -130,7 +129,7 @@ impl<'a> AddressFlags<'a> {
         unsafe { ffi::bytes::is_code(self.flags) }
     }
 
-    pub fn is_head(&self) -> bool {
+    pub(crate) fn is_head(&self) -> bool {
         unsafe { ffi::bytes::is_head(self.flags) }
     }
 

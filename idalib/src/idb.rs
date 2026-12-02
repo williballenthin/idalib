@@ -27,21 +27,16 @@ use crate::ffi::insn::decode;
 use crate::ffi::name::idalib_get_ea_name;
 use crate::ffi::plugin::find_plugin;
 use crate::ffi::processor::get_ph;
-use crate::ffi::search::{
-    idalib_bin_search, idalib_find_binary, idalib_find_defined, idalib_find_imm, idalib_find_text,
-    idalib_parse_binpat_str,
-};
+use crate::ffi::search::{idalib_find_defined, idalib_find_imm, idalib_find_text};
 use crate::ffi::segment::{
-    get_segm_by_name, get_segm_qty, getnseg, getseg, idalib_get_fileregion_ea,
-    idalib_get_fileregion_offset,
+    get_segm_by_name, get_segm_qty, getnseg, getseg, idalib_get_fileregion_offset,
 };
 use crate::ffi::typeinf::{idalib_format_cfunc_decls, idalib_format_decls};
-use crate::ffi::strings::{idalib_get_max_strlit_length, idalib_get_strlit_contents};
 use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2reg};
 use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
 use crate::import::ImportIterator;
-use crate::insn::{Insn, Register, X86SegmentRegister};
+use crate::insn::{Insn, Register};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
 use crate::plugin::Plugin;
@@ -67,7 +62,6 @@ pub struct IDB {
 pub struct IDBOpenOptions {
     idb: Option<PathBuf>,
     ftype: Option<String>,
-    extra_args: Vec<String>,
     save: bool,
     auto_analyse: bool,
 }
@@ -78,7 +72,6 @@ impl Default for IDBOpenOptions {
         Self {
             idb: None,
             ftype: None,
-            extra_args: Vec::new(),
             save: false,
             auto_analyse: true,
         }
@@ -111,17 +104,8 @@ impl IDBOpenOptions {
         self
     }
 
-    /// Add an IDA command-line argument used when loading the binary.
-    ///
-    /// See <https://docs.hex-rays.com/core/user-interface/concepts/command-line-switches>
-    /// for the full list of supported switches.
-    pub fn arg(&mut self, arg: impl AsRef<str>) -> &mut Self {
-        self.extra_args.push(arg.as_ref().to_owned());
-        self
-    }
-
     pub fn open(&self, path: impl AsRef<Path>) -> Result<IDB, IDAError> {
-        let mut args: Vec<String> = self.extra_args.clone();
+        let mut args = Vec::new();
 
         if let Some(ftype) = self.ftype.as_ref() {
             args.push(format!("-T{ftype}"));
@@ -280,7 +264,7 @@ impl IDB {
     }
 
     pub fn entries(&self) -> crate::entry::EntryIterator<'_> {
-        crate::entry::entries(self)
+        crate::entry::EntryIterator::new()
     }
 
     pub fn function_at(&self, ea: Address) -> Option<Function<'_>> {
@@ -346,15 +330,6 @@ impl IDB {
     pub fn insn_at(&self, ea: Address) -> Option<Insn> {
         let insn = decode(ea.into())?;
         Some(Insn::from_repr(insn))
-    }
-
-    /// The segment register that an x86 instruction prefix selects, such as `fs` in
-    /// `mov eax, fs:30h`. Returns `None` on other processors.
-    pub fn x86_segment_prefix(&self, insn: &Insn) -> Option<X86SegmentRegister> {
-        if !self.processor().family().is_386() {
-            return None;
-        }
-        insn.x86_segment_prefix()
     }
 
     pub fn decompile<'a>(&'a self, f: &Function<'a>) -> Result<CFunction<'a>, IDAError> {
@@ -464,12 +439,6 @@ impl IDB {
     pub fn file_offset(&self, ea: Address) -> Option<u64> {
         let offset = unsafe { idalib_get_fileregion_offset(ea.into()) };
         u64::try_from(offset).ok()
-    }
-
-    pub fn address_at_file_offset(&self, offset: u64) -> Option<Address> {
-        let offset = i64::try_from(offset).ok()?;
-        let ea = unsafe { idalib_get_fileregion_ea(offset) };
-        if ea == BADADDR { None } else { Some(ea.into()) }
     }
 
     pub fn register_by_name(&self, name: impl AsRef<str>) -> Option<Register> {
@@ -689,80 +658,6 @@ impl IDB {
         }
     }
 
-    pub fn find_bytes(&self, pattern: impl AsRef<str>) -> Option<Address> {
-        self.find_bytes_range(.., pattern)
-    }
-
-    pub fn find_bytes_range(
-        &self,
-        range: impl RangeBounds<Address>,
-        pattern: impl AsRef<str>,
-    ) -> Option<Address> {
-        let (start_ea, end_ea) = self.bounds_to_range(range);
-        let s = CString::new(pattern.as_ref()).ok()?;
-        let addr =
-            unsafe { idalib_bin_search(start_ea.into(), end_ea.into(), s.as_ptr(), 0.into()) };
-        if addr == BADADDR {
-            None
-        } else {
-            Some(addr.into())
-        }
-    }
-
-    pub fn find_bytes_iter<'a>(
-        &'a self,
-        pattern: impl AsRef<str> + 'a,
-    ) -> impl Iterator<Item = Address> + 'a {
-        let mut cur = 0u64;
-        std::iter::from_fn(move || {
-            cur = self.find_bytes_range(cur.., pattern.as_ref())?;
-            let found = cur;
-            cur = self.find_defined(cur).unwrap_or(BADADDR.into());
-            Some(found)
-        })
-    }
-
-    pub fn parse_binary_pattern(&self, pattern: impl AsRef<str>) -> Option<(Vec<u8>, Vec<u8>)> {
-        let s = CString::new(pattern.as_ref()).ok()?;
-        let mut bytes = Vec::new();
-        let mut mask = Vec::new();
-
-        let success = unsafe { idalib_parse_binpat_str(s.as_ptr(), &mut bytes, &mut mask) };
-        if success { Some((bytes, mask)) } else { None }
-    }
-
-    pub fn find_binary(&self, bytes: &[u8], mask: &[u8]) -> Option<Address> {
-        self.find_binary_range(.., bytes, mask)
-    }
-
-    pub fn find_binary_range(
-        &self,
-        range: impl RangeBounds<Address>,
-        bytes: &[u8],
-        mask: &[u8],
-    ) -> Option<Address> {
-        let (start_ea, end_ea) = self.bounds_to_range(range);
-        if bytes.len() != mask.len() {
-            return None;
-        }
-
-        let addr = unsafe {
-            idalib_find_binary(
-                start_ea.into(),
-                end_ea.into(),
-                bytes.as_ptr(),
-                mask.as_ptr(),
-                bytes.len(),
-            )
-        };
-
-        if addr == BADADDR {
-            None
-        } else {
-            Some(addr.into())
-        }
-    }
-
     pub fn strings(&self) -> StringList<'_> {
         StringList::new(self)
     }
@@ -815,36 +710,9 @@ impl IDB {
         buf
     }
 
-    pub fn get_string_at(&self, ea: Address) -> Option<String> {
-        let max_len = unsafe { idalib_get_max_strlit_length(ea.into(), -1) };
-        if max_len == 0 {
-            return None;
-        }
-
-        let contents = unsafe { idalib_get_strlit_contents(ea.into(), max_len, -1) };
-        if contents.is_empty() {
-            None
-        } else {
-            Some(contents)
-        }
-    }
-
-    pub fn get_strlit_contents(&self, ea: Address, strtype: crate::strings::StringType) -> Option<String> {
-        let contents = unsafe { idalib_get_strlit_contents(ea.into(), usize::MAX, strtype.into()) };
-        if contents.is_empty() {
-            None
-        } else {
-            Some(contents)
-        }
-    }
-
     pub fn get_name(&self, ea: Address) -> Option<String> {
         let name = unsafe { idalib_get_ea_name(ea.into()) };
         if name.is_empty() { None } else { Some(name) }
-    }
-
-    pub fn is_loaded(&self, ea: Address) -> bool {
-        unsafe { idalib_is_loaded(ea.into()) }
     }
 
     pub fn is_mapped(&self, ea: Address) -> bool {

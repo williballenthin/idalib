@@ -1,6 +1,5 @@
 use tempdir::TempDir;
 
-use idalib::entry;
 use idalib::idb::IDB;
 #[path = "../src/tests.rs"]
 mod tests;
@@ -84,21 +83,6 @@ fn test_export_enumeration() {
     }
 }
 
-fn test_entry_module_function() {
-    // Verify that `entry::entries(&idb)` works (not just `idb.entries()`).
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
-    let via_module: Vec<_> = entry::entries(&idb).collect();
-    let via_method: Vec<_> = idb.entries().collect();
-    assert_eq!(via_module.len(), via_method.len());
-}
-
 fn test_forwarded_exports() {
     // every export of this DLL forwards to a misspelled "vresion.dll"
     const FILENAME: &str = "ea2876e9175410b6f6719f80ee44b9553960758c7d0f7bed73c0fe9a78d8e669.dll_";
@@ -124,6 +108,5 @@ fn test_forwarded_exports() {
 fn main() {
     test_entry_point_count();
     test_export_enumeration();
-    test_entry_module_function();
     test_forwarded_exports();
 }
