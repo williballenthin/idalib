@@ -52,7 +52,7 @@ use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
 use crate::hooks::{IDBEventHook, IDBEvents, hook_idb_events};
 use crate::import::Import;
-use crate::insn::{Insn, Register, X86SegmentRegister};
+use crate::insn::{Insn, Operand, Register, X86SegmentRegister};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
 use crate::netnode::NetNode;
@@ -371,6 +371,12 @@ impl IDB {
             return None;
         }
         insn.x86_segment_prefix()
+    }
+
+    /// Whether an x86 memory operand is encoded with a SIB byte, such as `[esp+4]` or
+    /// `[ecx+esi+30h]`. Returns `false` for other operands and on other processors.
+    pub fn x86_has_sib(&self, operand: &Operand) -> bool {
+        self.processor().family().is_386() && operand.x86_has_sib()
     }
 
     pub fn decompile<'a>(&'a self, f: &Function<'a>) -> Result<CFunction<'a>, IDAError> {

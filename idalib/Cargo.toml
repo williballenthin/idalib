@@ -146,3 +146,8 @@ harness = false
 name = "test_open_options"
 path = "tests/test_open_options.rs"
 harness = false
+
+[[test]]
+name = "test_x86_sib"
+path = "tests/test_x86_sib.rs"
+harness = false

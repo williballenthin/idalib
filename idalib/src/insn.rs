@@ -331,6 +331,13 @@ impl Operand {
         }
     }
 
+    pub(crate) fn x86_has_sib(&self) -> bool {
+        matches!(
+            self.type_(),
+            OperandType::Mem | OperandType::Phrase | OperandType::Displ
+        ) && self.inner.specflag1 != 0 // hasSIB in intel.hpp
+    }
+
     pub fn processor_specific_flag1(&self) -> Option<i8> {
         if self.is_processor_specific() {
             Some(self.inner.specflag1 as _)
