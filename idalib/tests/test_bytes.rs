@@ -53,7 +53,28 @@ fn test_is_operand_offset() {
     assert!(flags.is_off(1), "operand 1 should be an offset for off-to-reg mov");
 }
 
+fn test_is_stkvar() {
+    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
+    let dir = TempDir::new("idalib-rs-tests").unwrap();
+    let dst = dir.path().join(FILENAME);
+    let src = tests::get_test_file_path(FILENAME);
+    std::fs::copy(&src, &dst).unwrap();
+
+    let idb = IDB::open(dst).unwrap();
+
+    // 0x10001002: mov ecx, [esp+arg_0]
+    let flags = idb.flags_at(0x10001002);
+    assert!(!flags.is_stkvar(0));
+    assert!(flags.is_stkvar(1));
+
+    // 0x10001000: mov eax, ecx
+    let flags = idb.flags_at(0x10001000);
+    assert!(!flags.is_stkvar(0));
+    assert!(!flags.is_stkvar(1));
+}
+
 fn main() {
     test_get_byte();
     test_is_operand_offset();
+    test_is_stkvar();
 }

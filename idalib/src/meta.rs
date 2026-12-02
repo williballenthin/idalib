@@ -4,7 +4,6 @@ use std::mem;
 use bitflags::bitflags;
 
 use crate::Address;
-use crate::as_signed_char;
 use crate::ffi::BADADDR;
 use crate::ffi::inf::*;
 use crate::ffi::nalt::*;
@@ -435,10 +434,6 @@ impl<'a> Metadata<'a> {
     pub fn base_address(&self) -> Option<Address> {
         let ea = unsafe { idalib_inf_get_baseaddr() };
         if ea != BADADDR { Some(ea.into()) } else { None }
-    }
-
-    pub fn imagebase(&self) -> Address {
-        unsafe { idalib_inf_get_imagebase().into() }
     }
 
     pub fn start_stack_segment(&self) -> Option<Address> {

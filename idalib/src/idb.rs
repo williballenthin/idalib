@@ -274,10 +274,6 @@ impl IDB {
         MetadataMut::new()
     }
 
-    pub fn imagebase(&self) -> Address {
-        self.meta().imagebase()
-    }
-
     pub fn processor(&self) -> Processor<'_> {
         let ptr = unsafe { get_ph() };
         Processor::from_ptr(ptr)
@@ -820,14 +816,6 @@ impl IDB {
 
     pub fn image_base(&self) -> Address {
         unsafe { get_imagebase() }.into()
-    }
-
-    pub fn is_code(&self, ea: Address) -> bool {
-        self.flags_at(ea).is_code()
-    }
-
-    pub fn is_data(&self, ea: Address) -> bool {
-        self.flags_at(ea).is_data()
     }
 
     pub fn get_byte(&self, ea: Address) -> u8 {

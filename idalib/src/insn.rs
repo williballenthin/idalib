@@ -6,12 +6,11 @@ use crate::ffi::insn::insn_t;
 use crate::ffi::insn::idalib_print_insn_mnem;
 use crate::ffi::insn::op::*;
 use crate::ffi::insn::op::op_t;
-use crate::ffi::util::{is_basic_block_end, is_call_insn, is_indirect_jump_insn, is_ret_insn, idalib_get_disasm_line, idalib_get_insn_mnem, idalib_get_insn_operand};
+use crate::ffi::util::{is_basic_block_end, is_call_insn, is_indirect_jump_insn, is_ret_insn, idalib_get_disasm_line, idalib_get_insn_operand};
 
 pub use crate::ffi::insn::{arm, mips, x86};
 
 use crate::Address;
-use crate::as_signed_char;
 
 pub type Register = u16;
 pub type Phrase = u16;
@@ -681,12 +680,12 @@ impl Operand {
     /// 0 (base) and 1 (SIB). Other processor modules assign their own meanings, so
     /// callers that must distinguish those need the raw value.
     pub fn specflag1(&self) -> i8 {
-        as_signed_char(self.inner.specflag1)
+        self.inner.specflag1 as _
     }
 
     /// Get specflag2 for phrase/displ operands (used for x86 SIB byte base extraction).
     pub fn specflag2(&self) -> i8 {
-        as_signed_char(self.inner.specflag2)
+        self.inner.specflag2 as _
     }
 
     pub fn processor_specific_flag3(&self) -> Option<i8> {

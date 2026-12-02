@@ -32,13 +32,7 @@ bool idalib_is_thumb_at(const processor_t *ph, ea_t ea) {
   return false;
 }
 
-rust::String idalib_get_insn_mnem(ea_t ea) {
-  qstring buf;
-  if (print_insn_mnem(&buf, ea)) {
-    return rust::String(buf.c_str());
-  }
-  return rust::String();
-}
+
 
 rust::String idalib_get_disasm_line(ea_t ea) {
   qstring buf;

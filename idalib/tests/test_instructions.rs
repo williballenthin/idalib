@@ -33,7 +33,7 @@ fn test_instruction_mnemonics() {
     ];
 
     for &(addr, expected_mnemonic) in EXPECTED_MNEMONICS {
-        assert!(idb.is_code(addr));
+        assert!(idb.flags_at(addr).is_code());
 
         let insn = idb.insn_at(addr).unwrap();
         assert_eq!(insn.mnemonic().as_deref(), Some(expected_mnemonic));
@@ -58,7 +58,7 @@ fn test_disasm_line() {
     ];
 
     for &(addr, expected_disasm) in EXPECTED_DISASM {
-        assert!(idb.is_code(addr));
+        assert!(idb.flags_at(addr).is_code());
 
         let insn = idb.insn_at(addr).unwrap();
         let disasm = insn.to_string();
@@ -85,7 +85,7 @@ fn test_print_operand() {
     ];
 
     for &(addr, expected_operands) in EXPECTED_OPERANDS {
-        assert!(idb.is_code(addr));
+        assert!(idb.flags_at(addr).is_code());
 
         let insn = idb.insn_at(addr).unwrap();
 
