@@ -20,9 +20,9 @@ struct ExpectedSegment {
 }
 
 fn test_segments(idb: &IDB) {
-    let expected_segments: Vec<ExpectedSegment> = vec![
+    let expected_segments = vec![
         ExpectedSegment {
-            name: ".text".to_string(),
+            name: ".text".to_owned(),
             start_addr: 0x10001000,
             end_addr: 0x10002000,
             segment_type: SegmentType::CODE,
@@ -36,23 +36,9 @@ fn test_segments(idb: &IDB) {
             is_visible: true,
         },
         ExpectedSegment {
-            name: ".idata".to_string(),
+            name: ".rdata".to_owned(),
             start_addr: 0x10002000,
-            end_addr: 0x1000205C,
-            segment_type: SegmentType::XTRN,
-            permissions: SegmentPermissions::READ,
-            bitness: 1,
-            is_code: false,
-            is_data: false,
-            is_executable: false,
-            is_writable: false,
-            is_readable: true,
-            is_visible: true,
-        },
-        ExpectedSegment {
-            name: ".rdata".to_string(),
-            start_addr: 0x1000205C,
-            end_addr: 0x10026000,
+            end_addr: 0x100020FC,
             segment_type: SegmentType::DATA,
             permissions: SegmentPermissions::READ,
             bitness: 1,
@@ -64,11 +50,39 @@ fn test_segments(idb: &IDB) {
             is_visible: true,
         },
         ExpectedSegment {
-            name: ".data".to_string(),
-            start_addr: 0x10026000,
-            end_addr: 0x10027000,
+            name: ".idata".to_owned(),
+            start_addr: 0x100020FC,
+            end_addr: 0x10002118,
+            segment_type: SegmentType::XTRN,
+            permissions: SegmentPermissions::READ,
+            bitness: 1,
+            is_code: false,
+            is_data: false,
+            is_executable: false,
+            is_writable: false,
+            is_readable: true,
+            is_visible: true,
+        },
+        ExpectedSegment {
+            name: ".rdata".to_owned(),
+            start_addr: 0x10002118,
+            end_addr: 0x10003000,
             segment_type: SegmentType::DATA,
-            permissions: SegmentPermissions::WRITE | SegmentPermissions::READ,
+            permissions: SegmentPermissions::READ,
+            bitness: 1,
+            is_code: false,
+            is_data: true,
+            is_executable: false,
+            is_writable: false,
+            is_readable: true,
+            is_visible: true,
+        },
+        ExpectedSegment {
+            name: ".data".to_owned(),
+            start_addr: 0x10003000,
+            end_addr: 0x10004000,
+            segment_type: SegmentType::DATA,
+            permissions: SegmentPermissions::READ | SegmentPermissions::WRITE,
             bitness: 1,
             is_code: false,
             is_data: true,
@@ -167,14 +181,14 @@ fn test_segments(idb: &IDB) {
 }
 
 fn test_fileregion_functions(idb: &IDB) {
-    // .text starts at 0x10001000, at file offset 0x1000
-    assert_eq!(idb.file_offset(0x10001000), Some(0x1000));
+    // .text starts at 0x10001000, at file offset 0x400
+    assert_eq!(idb.file_offset(0x10001000), Some(0x400));
 
     assert_eq!(idb.file_offset(0x99999999), None);
 }
 
 fn main() -> anyhow::Result<()> {
-    let idb = common::open(common::PMA_LAB_01_01)?;
+    let idb = common::open(common::SAMPLE_DLL)?;
     test_segments(&idb);
     test_fileregion_functions(&idb);
     Ok(())

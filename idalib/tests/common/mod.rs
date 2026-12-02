@@ -1,4 +1,4 @@
-// each test binary uses some of these samples
+// each test binary uses some of these items
 #![allow(dead_code)]
 
 use std::ops::Deref;
@@ -8,12 +8,8 @@ use anyhow::Context;
 use idalib::IDB;
 use tempfile::TempDir;
 
-pub const PMA_LAB_01_01: &str = "Practical Malware Analysis Lab 01-01.dll_";
-pub const PMA_LAB_03_02: &str = "Practical Malware Analysis Lab 03-02.dll_";
-pub const PMA_LAB_16_01: &str = "Practical Malware Analysis Lab 16-01.exe_";
-pub const ELF_7351F: &str = "7351f8a40c5450557b24622417fc478d.elf_";
-pub const DLL_EA2876: &str =
-    "ea2876e9175410b6f6719f80ee44b9553960758c7d0f7bed73c0fe9a78d8e669.dll_";
+pub const SAMPLE_DLL: &str = "sample.dll";
+pub const SAMPLE_ELF: &str = "sample.elf";
 
 /// A database opened on a copy of a sample, because IDA writes its database files next to the
 /// input.

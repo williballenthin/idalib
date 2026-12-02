@@ -2,66 +2,50 @@ mod common;
 
 use idalib::IDB;
 
-// .text:10001000                         sub_10001000 proc near
-// .text:10001000                         arg_0= dword ptr  4
-// .text:10001000
-// .text:10001000 8B C1                   mov     eax, ecx
+// tests/sample.dll, built from tests/sample_dll.c:
+//
+// .text:10001000 89 C8                   mov     eax, ecx
 // .text:10001002 8B 4C 24 04             mov     ecx, [esp+arg_0]
-
-// 10001000  8B C1 8B 4C 24 04 8A 11  88 10 C2 04 00 90 90 90  ...L$...........
-// 10001010  B8 F8 11 00 00 E8 06 02  00 00 8B 84 24 00 12 00  ............$...
-// 10001020  00 53 55 56 83 F8 01 57  0F 85 BA 01 00 00 A0 54  .SUV...W.......T
+// .text:10001006 8A 11                   mov     dl, [ecx]
+// .text:10001008 88 10                   mov     [eax], dl
+// .text:1000100A C2 04 00                retn    4
+// .text:10001020 A0 00 30 00 10          mov     al, byte_10003000
 
 fn test_get_byte(idb: &IDB) {
     assert!(idb.is_mapped(0x10001000));
-    assert_eq!(idb.get_byte(0x10001000 + 0), 0x8B);
-    assert_eq!(idb.get_byte(0x10001000 + 1), 0xC1);
-    assert_eq!(idb.get_word(0x10001000), 0xC18B);
-    assert_eq!(idb.get_dword(0x10001000), 0x4C8BC18B);
-    assert_eq!(idb.get_qword(0x10001000), 0x118A04244C8BC18B);
-    assert_eq!(idb.get_bytes(0x10001000, 2), vec![0x8B, 0xC1]);
+    assert!(!idb.is_mapped(0x20000000));
+    assert_eq!(idb.get_byte(0x10001000), 0x89);
+    assert_eq!(idb.get_byte(0x10001001), 0xC8);
+    assert_eq!(idb.get_word(0x10001000), 0xC889);
+    assert_eq!(idb.get_dword(0x10001000), 0x4C8BC889);
+    assert_eq!(idb.get_qword(0x10001000), 0x118A04244C8BC889);
+    assert_eq!(idb.get_bytes(0x10001000, 2), [0x89, 0xC8]);
 }
 
-fn test_is_operand_offset(idb: &IDB) {
-    // 0x10001000: mov eax, ecx
+fn test_is_off(idb: &IDB) {
     let flags = idb.flags_at(0x10001000);
-    assert!(
-        !flags.is_off(0),
-        "operand 0 should not be an offset for reg-to-reg mov"
-    );
-    assert!(
-        !flags.is_off(1),
-        "operand 1 should not be an offset for reg-to-reg mov"
-    );
+    assert!(!flags.is_off(0));
+    assert!(!flags.is_off(1));
 
-    // 0x1000102e: mov al, byte_10026054
-    let flags = idb.flags_at(0x1000102E);
-    assert!(
-        !flags.is_off(0),
-        "operand 0 should not be an offset for off-to-reg mov"
-    );
-    assert!(
-        flags.is_off(1),
-        "operand 1 should be an offset for off-to-reg mov"
-    );
+    let flags = idb.flags_at(0x10001020);
+    assert!(!flags.is_off(0));
+    assert!(flags.is_off(1));
 }
 
 fn test_is_stkvar(idb: &IDB) {
-    // 0x10001002: mov ecx, [esp+arg_0]
     let flags = idb.flags_at(0x10001002);
     assert!(!flags.is_stkvar(0));
     assert!(flags.is_stkvar(1));
 
-    // 0x10001000: mov eax, ecx
     let flags = idb.flags_at(0x10001000);
     assert!(!flags.is_stkvar(0));
     assert!(!flags.is_stkvar(1));
 }
 
 fn main() -> anyhow::Result<()> {
-    let idb = common::open(common::PMA_LAB_01_01)?;
+    let idb = common::open(common::SAMPLE_DLL)?;
     test_get_byte(&idb);
-    test_is_operand_offset(&idb);
+    test_is_off(&idb);
     test_is_stkvar(&idb);
     Ok(())
 }
