@@ -784,12 +784,6 @@ impl EntryPoint<'_> {
         self.address
     }
 
-    /// The export ordinal. For an entry without one, such as the entry point of a PE file or a
-    /// symbol of an ELF file, IDA uses the address.
-    pub fn ordinal(&self) -> u64 {
-        self.ordinal
-    }
-
     pub fn name(&self) -> Option<String> {
         let name = unsafe { idalib_entry_name(self.ordinal.into()) }.ok()?;
         if name.is_empty() { None } else { Some(name) }
