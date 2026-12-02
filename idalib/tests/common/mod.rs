@@ -10,6 +10,7 @@ use tempfile::TempDir;
 
 pub const SAMPLE_DLL: &str = "sample.dll";
 pub const SAMPLE_ELF: &str = "sample.elf";
+pub const SAMPLE_RSRC_DLL: &str = "sample_rsrc.dll";
 
 /// A database opened on a copy of a sample, because IDA writes its database files next to the
 /// input.

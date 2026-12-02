@@ -1,0 +1,8 @@
+// A DLL with one resource and no code, for the IDA switch -R, which loads the resources of
+// a PE file. Build it with LLVM 18:
+//
+//   llvm-rc -no-preprocess /FO sample_rsrc.res sample_rsrc.rc
+//   lld-link /dll /noentry /nodefaultlib /machine:x86 /brepro /out:sample_rsrc.dll sample_rsrc.res
+//
+// sha256 of sample_rsrc.dll: 59b6233ca4f47e77636d888327458728c1337f8714e55afd1f43a03efdb8f373
+1 RCDATA { "sample resource\0" }

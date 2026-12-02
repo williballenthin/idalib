@@ -79,6 +79,7 @@ pub struct IDB {
 pub struct IDBOpenOptions {
     idb: Option<PathBuf>,
     ftype: Option<String>,
+    args: Vec<String>,
     save: bool,
     auto_analyse: bool,
 }
@@ -89,6 +90,7 @@ impl Default for IDBOpenOptions {
         Self {
             idb: None,
             ftype: None,
+            args: Vec::new(),
             save: false,
             auto_analyse: true,
         }
@@ -121,8 +123,16 @@ impl IDBOpenOptions {
         self
     }
 
+    /// Add an IDA command-line switch for the load, such as `-R` to load the resources of a PE
+    /// file. IDA stops the process when it does not accept a switch at load time, for example
+    /// `-T`.
+    pub fn arg(&mut self, arg: impl Into<String>) -> &mut Self {
+        self.args.push(arg.into());
+        self
+    }
+
     pub fn open(&self, path: impl AsRef<Path>) -> Result<IDB, IDAError> {
-        let mut args = Vec::new();
+        let mut args = self.args.clone();
 
         if let Some(ftype) = self.ftype.as_ref() {
             args.push(format!("-T{ftype}"));
