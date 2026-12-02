@@ -151,6 +151,35 @@ fn main() {
 
     configure_and_generate(inf, &ida, &clang_args, "inf.rs");
 
+    let auto = autocxx_bindgen::builder()
+        .header(ida.join("pro.h").to_str().expect("path is valid string"))
+        .header(ida.join("auto.hpp").to_str().expect("path is valid string"))
+        .allowlist_item("AU_.*");
+
+    configure_and_generate(auto, &ida, &clang_args, "auto.rs");
+
+    let segment = autocxx_bindgen::builder()
+        .header(ida.join("pro.h").to_str().expect("path is valid string"))
+        .header(
+            ida.join("segment.hpp")
+                .to_str()
+                .expect("path is valid string"),
+        )
+        .allowlist_item("MSF_.*");
+
+    configure_and_generate(segment, &ida, &clang_args, "segment.rs");
+
+    let strlist = autocxx_bindgen::builder()
+        .header(ida.join("pro.h").to_str().expect("path is valid string"))
+        .header(
+            ida.join("strlist.hpp")
+                .to_str()
+                .expect("path is valid string"),
+        )
+        .allowlist_item("SYNTHSTR_.*");
+
+    configure_and_generate(strlist, &ida, &clang_args, "strlist.rs");
+
     let insn_consts = [
         ("ARM_.*", "insn_arm.rs"),
         ("NN_.*", "insn_x86.rs"),
@@ -198,8 +227,6 @@ fn main() {
 
     println!("cargo::metadata=sdk={}", sdk_path.display());
 
-    println!(
-        "cargo::rerun-if-changed={}",
-        ffi_path.join("lib.rs").display()
-    );
+    // the bridge in lib.rs includes the C++ helpers in src/*.h
+    println!("cargo::rerun-if-changed={}", ffi_path.display());
 }
