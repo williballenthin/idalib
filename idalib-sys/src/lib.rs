@@ -765,7 +765,7 @@ pub mod hooks {
     pub use super::ffix::{idalib_hook_idb_events, idalib_idb_listener_t};
 
     /// The database events that a listener receives.
-    pub trait IDBEventBridge: 'static {
+    pub trait IDBEventBridge: Send + 'static {
         fn auto_empty_finally(&mut self);
     }
 
