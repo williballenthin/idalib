@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use tempdir::TempDir;
 
 use idalib::entry;
@@ -101,8 +99,31 @@ fn test_entry_module_function() {
     assert_eq!(via_module.len(), via_method.len());
 }
 
+fn test_forwarded_exports() {
+    // every export of this DLL forwards to a misspelled "vresion.dll"
+    const FILENAME: &str = "ea2876e9175410b6f6719f80ee44b9553960758c7d0f7bed73c0fe9a78d8e669.dll_";
+    let dir = TempDir::new("idalib-rs-tests").unwrap();
+    let dst = dir.path().join(FILENAME);
+    let src = tests::get_test_file_path(FILENAME);
+    std::fs::copy(&src, &dst).unwrap();
+
+    let idb = IDB::open(dst).unwrap();
+
+    let entry = idb
+        .entries()
+        .find(|e| e.ordinal() == 1)
+        .expect("export with ordinal 1");
+    assert_eq!(entry.address(), 0x18003bd32);
+    assert_eq!(entry.name().as_deref(), Some("GetFileVersionInfoA"));
+    assert_eq!(
+        entry.forwarder().as_deref(),
+        Some("vresion.GetFileVersionInfoA")
+    );
+}
+
 fn main() {
     test_entry_point_count();
     test_export_enumeration();
     test_entry_module_function();
+    test_forwarded_exports();
 }

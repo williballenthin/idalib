@@ -185,27 +185,12 @@ fn test_fileregion_functions() {
 
     let idb = IDB::open(dst).unwrap();
 
-    // Test get_fileregion_offset for a known address
-    // .text segment starts at 0x10001000
-    let offset = idb.get_fileregion_offset(0x10001000);
-    assert!(
-        offset >= 0,
-        "get_fileregion_offset should return a non-negative offset for valid address"
-    );
+    // .text starts at 0x10001000, at file offset 0x1000
+    assert_eq!(idb.file_offset(0x10001000), Some(0x1000));
+    assert_eq!(idb.address_at_file_offset(0x1000), Some(0x10001000));
 
-    // Test get_fileregion_ea with the offset we just got
-    let ea = idb.get_fileregion_ea(offset);
-    assert_eq!(
-        ea, 0x10001000,
-        "get_fileregion_ea should map back to original address"
-    );
-
-    // Test with unmappable address (should return -1)
-    let invalid_offset = idb.get_fileregion_offset(0x99999999);
-    assert_eq!(
-        invalid_offset, -1,
-        "get_fileregion_offset should return -1 for unmappable address"
-    );
+    assert_eq!(idb.file_offset(0x99999999), None);
+    assert_eq!(idb.address_at_file_offset(0x9999999), None);
 }
 
 fn main() {

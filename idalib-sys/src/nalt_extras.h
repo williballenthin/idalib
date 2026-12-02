@@ -4,8 +4,10 @@
 #include "pro.h"
 #include "loader.hpp"
 
+#include <cstdint>
+#include <type_traits>
+
 #include "cxx.h"
-#include <vector>
 
 rust::String idalib_get_input_file_path() {
   char path[QMAXPATH] = {0};
@@ -18,40 +20,44 @@ rust::String idalib_get_input_file_path() {
   }
 }
  
+#ifndef CXXBRIDGE1_STRUCT_import_t
+#define CXXBRIDGE1_STRUCT_import_t
+struct import_t final {
+  ::rust::String module_name;
+  ::rust::String function_name;
+  ::std::uint64_t address;
+  ::std::uint32_t ordinal;
+
+  using IsRelocatable = ::std::true_type;
+};
+#endif // CXXBRIDGE1_STRUCT_import_t
+
 struct import_ctx {
-  qstring current_module_name;
-  rust::Vec<rust::String> &module_names;
-  rust::Vec<rust::String> &import_names;
-  rust::Vec<uint64_t> &addresses;
-  rust::Vec<uint32_t> &ordinals;
+  const qstring &module_name;
+  rust::Vec<import_t> &out;
 };
 
 static int import_enum_callback(ea_t ea, const char *name, uval_t ordinal, void *param) {
-  import_ctx* ctx = static_cast<import_ctx*>(param);
+  auto *ctx = static_cast<import_ctx *>(param);
 
-  try {
-    rust::String mod(ctx->current_module_name.c_str());
-    rust::String func(name ? name : "");
-    ctx->module_names.push_back(std::move(mod));
-    ctx->import_names.push_back(std::move(func));
-  } catch (const std::invalid_argument &) {
-    return 1;
-  }
-
-  ctx->addresses.push_back(ea);
-  ctx->ordinals.push_back(static_cast<uint32_t>(ordinal));
+  ctx->out.push_back(import_t{
+      rust::String::lossy(ctx->module_name.c_str()),
+      rust::String::lossy(name ? name : ""),
+      ea,
+      static_cast<std::uint32_t>(ordinal),
+  });
 
   return 1;
 }
 
-bool idalib_get_imports(rust::Vec<rust::String> &module_names, rust::Vec<rust::String> &import_names, rust::Vec<uint64_t> &addresses, rust::Vec<uint32_t> &ordinals) {
+bool idalib_get_imports(rust::Vec<import_t> &out) {
   for (uint32_t idx = 0; idx < get_import_module_qty(); idx++) {
     qstring module_name;
     if (!get_import_module_name(&module_name, idx)) {
       return false;
     }
 
-    import_ctx ctx{module_name, module_names, import_names, addresses, ordinals};
+    import_ctx ctx{module_name, out};
     enum_import_names(idx, import_enum_callback, static_cast<void *>(&ctx));
   }
   return true;

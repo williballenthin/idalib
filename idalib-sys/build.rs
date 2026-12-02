@@ -133,12 +133,18 @@ fn main() {
                 .to_str()
                 .expect("path is valid string"),
         )
+        .header(
+            ida.join("libfuncs.hpp")
+                .to_str()
+                .expect("path is valid string"),
+        )
         .allowlist_item("AF_.*")
         .allowlist_item("AF2_.*")
         .allowlist_item("CM_.*")
         .allowlist_item("COMP_.*")
         .allowlist_item("INFFL_.*")
         .allowlist_item("LFLG_.*")
+        .allowlist_item("OSTYPE_.*")
         .allowlist_item("STT_.*")
         .allowlist_item("SW_.*")
         .allowlist_item("compiler_info_t");

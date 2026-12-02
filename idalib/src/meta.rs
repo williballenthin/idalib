@@ -120,26 +120,15 @@ pub enum Compiler {
     UNSURE = COMP_UNSURE as _,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(u16)]
-pub enum OSType {
-    LINUX = 0,
-    WIN32 = 1,
-    MAC = 2,
-    UNIX = 3,
-}
-
-impl TryFrom<u16> for OSType {
-    type Error = u16;
-
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(OSType::LINUX),
-            1 => Ok(OSType::WIN32),
-            2 => Ok(OSType::MAC),
-            3 => Ok(OSType::UNIX),
-            _ => Err(value),
-        }
+bitflags! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct OSType: u16 {
+        const MSDOS = OSTYPE_MSDOS as _;
+        const WIN = OSTYPE_WIN as _;
+        const OS2 = OSTYPE_OS2 as _;
+        const NETW = OSTYPE_NETW as _;
+        const UNIX = OSTYPE_UNIX as _;
+        const OTHER = OSTYPE_OTHER as _;
     }
 }
 
@@ -266,9 +255,8 @@ impl<'a> Metadata<'a> {
         unsafe { mem::transmute(idalib_inf_get_filetype()) }
     }
 
-    pub fn ostype(&self) -> Option<OSType> {
-        let value = unsafe { idalib_inf_get_ostype() };
-        OSType::try_from(value).ok()
+    pub fn ostype(&self) -> OSType {
+        OSType::from_bits_retain(unsafe { idalib_inf_get_ostype() })
     }
 
     pub fn apptype(&self) -> u16 {

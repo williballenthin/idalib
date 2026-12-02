@@ -1,6 +1,7 @@
 use tempdir::TempDir;
 
 use idalib::idb::IDB;
+use idalib::meta::OSType;
 #[path = "../src/tests.rs"]
 mod tests;
 
@@ -30,11 +31,23 @@ fn test_ostype() {
 
     let idb = IDB::open(dst).unwrap();
 
-    let ostype = idb.meta().ostype();
-    assert!(ostype.is_some(), "OSType should be recognized for test binary");
+    assert_eq!(idb.meta().ostype(), OSType::WIN);
+}
+
+fn test_ostype_elf() {
+    const FILENAME: &str = "7351f8a40c5450557b24622417fc478d.elf_";
+    let dir = TempDir::new("idalib-rs-tests").unwrap();
+    let dst = dir.path().join(FILENAME);
+    let src = tests::get_test_file_path(FILENAME);
+    std::fs::copy(&src, &dst).unwrap();
+
+    let idb = IDB::open(dst).unwrap();
+
+    assert_eq!(idb.meta().ostype(), OSType::UNIX);
 }
 
 fn main() {
     test_imagebase();
     test_ostype();
+    test_ostype_elf();
 }

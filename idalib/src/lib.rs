@@ -130,6 +130,10 @@ impl<'a> AddressFlags<'a> {
         unsafe { ffi::bytes::is_code(self.flags) }
     }
 
+    pub fn is_head(&self) -> bool {
+        unsafe { ffi::bytes::is_head(self.flags) }
+    }
+
     pub fn is_data(&self) -> bool {
         unsafe { ffi::bytes::is_data(self.flags) }
     }

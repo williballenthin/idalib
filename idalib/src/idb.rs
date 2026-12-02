@@ -41,7 +41,7 @@ use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2r
 use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
 use crate::import::ImportIterator;
-use crate::insn::{Insn, Register};
+use crate::insn::{Insn, Register, X86SegmentRegister};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
 use crate::plugin::Plugin;
@@ -348,47 +348,13 @@ impl IDB {
         Some(Insn::from_repr(insn))
     }
 
-    /// Interpret an instruction's [`Insn::segpref`] value based on the current
-    /// processor family.
-    ///
-    /// Returns `None` when the raw value is zero (no override) or unrecognized
-    /// for the active processor, or when the processor doesn't use `segpref`.
-    pub fn segpref(&self, insn: &Insn) -> Option<crate::insn::segpref::SegPref> {
-        use crate::insn::segpref::*;
-
-        let raw = insn.segpref();
-        if raw == 0 {
+    /// The segment register that an x86 instruction prefix selects, such as `fs` in
+    /// `mov eax, fs:30h`. Returns `None` on other processors.
+    pub fn x86_segment_prefix(&self, insn: &Insn) -> Option<X86SegmentRegister> {
+        if !self.processor().family().is_386() {
             return None;
         }
-
-        let family = self.processor().family();
-        if family.is_386() {
-            MetapcSegment::from_raw(raw)
-                .map(|segment| SegPref::Metapc { segment })
-        } else if family.is_68k() {
-            Mc68kOperandSize::from_raw(raw)
-                .map(|operand_size| SegPref::Mc68k {
-                    operand_size,
-                    hide_suffix: raw & -128 != 0,
-                })
-        } else if family.is_mips() {
-            MipsFpuFormat::from_raw(raw)
-                .map(|fpu_format| SegPref::Mips { fpu_format })
-        } else if family.is_sparc() {
-            SparcConditionCode::from_raw(raw)
-                .map(|condition| SegPref::Sparc { condition })
-        } else if family.is_spc700() {
-            Some(SegPref::Spc700 { indirect: true })
-        } else if family.is_6800() || family.is_mc6812() || family.is_mc6816() {
-            Mc68xxSuffix::from_raw(raw)
-                .map(|suffix| SegPref::Mc68xx { suffix })
-        } else if family.is_c166() {
-            Some(SegPref::C166 { repeat_count: raw as u8 })
-        } else if family.is_trimedia() {
-            Some(SegPref::Trimedia { slot: raw as u8 })
-        } else {
-            None
-        }
+        insn.x86_segment_prefix()
     }
 
     pub fn decompile<'a>(&'a self, f: &Function<'a>) -> Result<CFunction<'a>, IDAError> {
@@ -444,9 +410,14 @@ impl IDB {
 
     pub fn heads<'a>(&'a self, range: impl RangeBounds<Address>) -> HeadsIterator<'a> {
         let (start, end) = self.bounds_to_range(range);
+        let first = if self.flags_at(start).is_head() {
+            Some(start)
+        } else {
+            self.next_head_with(start, end)
+        };
         HeadsIterator {
             idb: self,
-            current: Some(start),
+            current: first,
             end,
         }
     }
@@ -490,19 +461,15 @@ impl IDB {
         unsafe { get_segm_qty().0 as _ }
     }
 
-    /// Get file offset corresponding to the given address.
-    ///
-    /// Returns -1 if the address can't be mapped to a file offset.
-    pub fn get_fileregion_offset(&self, ea: Address) -> i64 {
-        unsafe { idalib_get_fileregion_offset(ea.into()) }
+    pub fn file_offset(&self, ea: Address) -> Option<u64> {
+        let offset = unsafe { idalib_get_fileregion_offset(ea.into()) };
+        u64::try_from(offset).ok()
     }
 
-    /// Get linear address corresponding to the given file offset.
-    ///
-    /// Returns BADADDR if the offset can't be mapped to an address.
-    pub fn get_fileregion_ea(&self, offset: i64) -> Address {
-        let result = unsafe { idalib_get_fileregion_ea(offset) };
-        result.into()
+    pub fn address_at_file_offset(&self, offset: u64) -> Option<Address> {
+        let offset = i64::try_from(offset).ok()?;
+        let ea = unsafe { idalib_get_fileregion_ea(offset) };
+        if ea == BADADDR { None } else { Some(ea.into()) }
     }
 
     pub fn register_by_name(&self, name: impl AsRef<str>) -> Option<Register> {

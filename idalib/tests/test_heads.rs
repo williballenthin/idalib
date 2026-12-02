@@ -45,6 +45,21 @@ fn test_heads_iterator() {
     }
 }
 
+fn test_heads_start_inside_item() {
+    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
+    let dir = TempDir::new("idalib-rs-tests").unwrap();
+    let dst = dir.path().join(FILENAME);
+    let src = tests::get_test_file_path(FILENAME);
+    std::fs::copy(&src, &dst).unwrap();
+
+    let idb = IDB::open(dst).unwrap();
+
+    // 0x10001001 is the second byte of `mov eax, ecx`, so the first head is 0x10001002
+    let heads: Vec<_> = idb.heads(0x10001001..0x10001008).collect();
+    assert_eq!(heads, [0x10001002, 0x10001006]);
+}
+
 fn main() {
     test_heads_iterator();
+    test_heads_start_inside_item();
 }

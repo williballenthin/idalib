@@ -38,6 +38,11 @@ path = "tests/test_bytes.rs"
 harness = false
 
 [[test]]
+name = "test_entries"
+path = "tests/test_entries.rs"
+harness = false
+
+[[test]]
 name = "test_heads"
 path = "tests/test_heads.rs"
 harness = false

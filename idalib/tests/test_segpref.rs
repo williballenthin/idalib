@@ -1,108 +1,49 @@
 use tempdir::TempDir;
 
 use idalib::idb::IDB;
-use idalib::insn::segpref::{
-    Mc68kOperandSize, Mc68xxSuffix, MetapcSegment, MipsFpuFormat, SparcConditionCode,
-};
+use idalib::insn::X86SegmentRegister;
 
 #[path = "../src/tests.rs"]
 mod tests;
 
-// .text:10001000 8B C1                   mov     eax, ecx
-// .text:10001002 8B 4C 24 04             mov     ecx, [esp+arg_0]
-// .text:10001006 8A 11                   mov     dl, [ecx]
-
-fn test_segpref_none_for_regular_instructions() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
+// bind as `let (_dir, idb)`: later bindings drop first, so the database
+// closes before its directory is removed
+fn open(filename: &str) -> (TempDir, IDB) {
     let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
+    let dst = dir.path().join(filename);
+    std::fs::copy(tests::get_test_file_path(filename), &dst).unwrap();
     let idb = IDB::open(dst).unwrap();
-
-    let insn = idb.insn_at(0x10001000).unwrap();
-    assert_eq!(insn.segpref(), 0);
-    assert!(idb.segpref(&insn).is_none());
-
-    let insn = idb.insn_at(0x10001002).unwrap();
-    assert!(idb.segpref(&insn).is_none());
-
-    let insn = idb.insn_at(0x10001006).unwrap();
-    assert!(idb.segpref(&insn).is_none());
+    (dir, idb)
 }
 
-fn test_metapc_segment_from_raw() {
-    assert_eq!(MetapcSegment::from_raw(0), None);
-    assert_eq!(MetapcSegment::from_raw(29), Some(MetapcSegment::Es));
-    assert_eq!(MetapcSegment::from_raw(30), Some(MetapcSegment::Cs));
-    assert_eq!(MetapcSegment::from_raw(31), Some(MetapcSegment::Ss));
-    assert_eq!(MetapcSegment::from_raw(32), Some(MetapcSegment::Ds));
-    assert_eq!(MetapcSegment::from_raw(33), Some(MetapcSegment::Fs));
-    assert_eq!(MetapcSegment::from_raw(34), Some(MetapcSegment::Gs));
-    assert_eq!(MetapcSegment::from_raw(35), None);
-    assert_eq!(MetapcSegment::from_raw(-1), None);
+// .text:00401117 64 A1 30 00 00 00    mov     eax, large fs:30h
+// .text:0040111D 8A 58 02             mov     bl, [eax+2]
+// .text:00401139 3E 8B 40 10          mov     eax, ds:[eax+10h]
+fn test_x86_segment_prefix() {
+    let (_dir, idb) = open("Practical Malware Analysis Lab 16-01.exe_");
+
+    let insn = idb.insn_at(0x401117).unwrap();
+    assert_eq!(idb.x86_segment_prefix(&insn), Some(X86SegmentRegister::Fs));
+
+    let insn = idb.insn_at(0x40111D).unwrap();
+    assert_eq!(idb.x86_segment_prefix(&insn), None);
+
+    let insn = idb.insn_at(0x401139).unwrap();
+    assert_eq!(idb.x86_segment_prefix(&insn), Some(X86SegmentRegister::Ds));
 }
 
-fn test_mc68k_operand_size() {
-    assert_eq!(Mc68kOperandSize::from_raw(0), None);
-    assert_eq!(Mc68kOperandSize::from_raw(1), Some(Mc68kOperandSize::Byte));
-    assert_eq!(Mc68kOperandSize::from_raw(2), Some(Mc68kOperandSize::Word));
-    assert_eq!(Mc68kOperandSize::from_raw(3), Some(Mc68kOperandSize::Long));
-    assert_eq!(Mc68kOperandSize::from_raw(4), Some(Mc68kOperandSize::Single));
-    assert_eq!(Mc68kOperandSize::from_raw(5), Some(Mc68kOperandSize::Double));
-    assert_eq!(Mc68kOperandSize::from_raw(6), Some(Mc68kOperandSize::Extended));
-    assert_eq!(Mc68kOperandSize::from_raw(7), None);
+// .text:10001000 8B C1                mov     eax, ecx
+// .text:10001002 8B 4C 24 04          mov     ecx, [esp+arg_0]
+fn test_x86_no_segment_prefix() {
+    let (_dir, idb) = open("Practical Malware Analysis Lab 01-01.dll_");
 
-    // high bit (hide suffix) is masked off
-    assert_eq!(Mc68kOperandSize::from_raw(0x01 | -128), Some(Mc68kOperandSize::Byte));
-    assert_eq!(Mc68kOperandSize::from_raw(0x03 | -128), Some(Mc68kOperandSize::Long));
-
-    assert_eq!(Mc68kOperandSize::Byte.suffix(), ".b");
-    assert_eq!(Mc68kOperandSize::Long.suffix(), ".l");
-    assert_eq!(Mc68kOperandSize::Extended.suffix(), ".x");
-}
-
-fn test_mips_fpu_format() {
-    assert_eq!(MipsFpuFormat::from_raw(0), None);
-    assert_eq!(MipsFpuFormat::from_raw(b's' as i8), Some(MipsFpuFormat::Single));
-    assert_eq!(MipsFpuFormat::from_raw(b'd' as i8), Some(MipsFpuFormat::Double));
-    assert_eq!(MipsFpuFormat::from_raw(b'w' as i8), Some(MipsFpuFormat::Word));
-    assert_eq!(MipsFpuFormat::from_raw(b'l' as i8), Some(MipsFpuFormat::Long));
-    assert_eq!(MipsFpuFormat::from_raw(b'p' as i8), Some(MipsFpuFormat::PairedSingle));
-    assert_eq!(MipsFpuFormat::from_raw(b't' as i8), Some(MipsFpuFormat::Triple));
-    assert_eq!(MipsFpuFormat::from_raw(b'q' as i8), Some(MipsFpuFormat::Quad));
-    assert_eq!(MipsFpuFormat::from_raw(b'x' as i8), None);
-
-    assert_eq!(MipsFpuFormat::Single.suffix(), ".s");
-    assert_eq!(MipsFpuFormat::PairedSingle.suffix(), ".p");
-}
-
-fn test_sparc_condition_code() {
-    assert_eq!(SparcConditionCode::from_raw(0), Some(SparcConditionCode::Never));
-    assert_eq!(SparcConditionCode::from_raw(1), Some(SparcConditionCode::Equal));
-    assert_eq!(SparcConditionCode::from_raw(8), Some(SparcConditionCode::Always));
-    assert_eq!(SparcConditionCode::from_raw(15), Some(SparcConditionCode::OverflowClear));
-    assert_eq!(SparcConditionCode::from_raw(16), None);
-    assert_eq!(SparcConditionCode::from_raw(-1), None);
-}
-
-fn test_mc68xx_suffix() {
-    assert_eq!(Mc68xxSuffix::from_raw(0), None);
-    assert_eq!(Mc68xxSuffix::from_raw(-1), Some(Mc68xxSuffix::Long));
-    assert_eq!(Mc68xxSuffix::from_raw(1), Some(Mc68xxSuffix::A));
-    assert_eq!(Mc68xxSuffix::from_raw(8), Some(Mc68xxSuffix::D));
-    assert_eq!(Mc68xxSuffix::from_raw(9), None);
-
-    assert_eq!(Mc68xxSuffix::Long.suffix(), ".l");
-    assert_eq!(Mc68xxSuffix::A.suffix(), ".a");
+    for ea in [0x10001000, 0x10001002] {
+        let insn = idb.insn_at(ea).unwrap();
+        assert_eq!(idb.x86_segment_prefix(&insn), None, "at {ea:#x}");
+    }
 }
 
 fn main() {
-    test_segpref_none_for_regular_instructions();
-    test_metapc_segment_from_raw();
-    test_mc68k_operand_size();
-    test_mips_fpu_format();
-    test_sparc_condition_code();
-    test_mc68xx_suffix();
+    test_x86_segment_prefix();
+    test_x86_no_segment_prefix();
 }
