@@ -43,7 +43,3 @@ std::uint8_t idalib_segm_perm(const segment_t *s) {
 std::uint8_t idalib_segm_type(const segment_t *s) {
   return s->type;
 }
-
-std::int64_t idalib_get_fileregion_offset(ea_t ea) {
-  return get_fileregion_offset(ea);
-}

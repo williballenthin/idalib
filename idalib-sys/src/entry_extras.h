@@ -20,7 +20,7 @@ rust::String idalib_entry_forwarder(uval_t ord) {
 
   ssize_t result = get_entry_forwarder(&forwarder, ord);
   if (result > 0 && !forwarder.empty()) {
-    return rust::String(forwarder.c_str());
+    return rust::String::lossy(forwarder.c_str(), forwarder.length());
   } else {
     return rust::String();
   }

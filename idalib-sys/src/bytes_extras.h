@@ -1,7 +1,6 @@
 #pragma once
 
 #include "bytes.hpp"
-#include "segment.hpp"
 
 #include "cxx.h"
 
@@ -17,12 +16,4 @@ std::size_t idalib_get_bytes(ea_t ea, rust::Vec<rust::u8> &buf) {
   } else {
     return 0;
   }
-}
-
-bool idalib_is_mapped(ea_t ea) {
-  return getseg(ea) != nullptr;
-}
-
-bool idalib_is_stkvar(flags64_t flags, int operand_index) {
-  return is_stkvar(flags, operand_index);
 }

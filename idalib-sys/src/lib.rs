@@ -109,6 +109,9 @@ include_cpp! {
     generate!("is_double")
     generate!("is_strlit")
     generate!("is_off")
+    generate!("is_stkvar")
+    generate!("is_mapped")
+    generate!("get_fileregion_offset")
 
     // entry
     generate!("get_entry")
@@ -124,7 +127,6 @@ include_cpp! {
     generate!("is_indirect_jump_insn")
 
     generate!("is_ret_insn")
-
     generate!("IRI_EXTENDED")
     generate!("IRI_RET_LITERALLY")
     generate!("IRI_SKIP_RETTARGET")
@@ -774,10 +776,10 @@ mod ffix {
     }
 
     struct import_t {
-        module_name: String,
-        function_name: String,
+        module: String,
+        name: String,
         address: u64,
-        ordinal: u32,
+        ordinal: u64,
     }
 
     #[derive(Default)]
@@ -1094,7 +1096,6 @@ mod ffix {
         unsafe fn idalib_segm_perm(s: *const segment_t) -> u8;
         unsafe fn idalib_segm_bitness(s: *const segment_t) -> u8;
         unsafe fn idalib_segm_type(s: *const segment_t) -> u8;
-        unsafe fn idalib_get_fileregion_offset(ea: c_ulonglong) -> i64;
 
         unsafe fn idalib_get_cmt(ea: c_ulonglong, rptble: bool) -> String;
 
@@ -1112,7 +1113,6 @@ mod ffix {
         unsafe fn idalib_find_text(ea: c_ulonglong, text: *const c_char) -> c_ulonglong;
         unsafe fn idalib_find_imm(ea: c_ulonglong, imm: c_uint) -> c_ulonglong;
         unsafe fn idalib_find_defined(ea: c_ulonglong) -> c_ulonglong;
-        
 
         unsafe fn idalib_get_strlist_item_addr(index: usize) -> c_ulonglong;
         unsafe fn idalib_get_strlist_item_length(index: usize) -> usize;
@@ -1128,8 +1128,6 @@ mod ffix {
         unsafe fn idalib_get_dword(ea: c_ulonglong) -> u32;
         unsafe fn idalib_get_qword(ea: c_ulonglong) -> u64;
         unsafe fn idalib_get_bytes(ea: c_ulonglong, buf: &mut Vec<u8>) -> Result<usize>;
-        unsafe fn idalib_is_mapped(ea: c_ulonglong) -> bool;
-        unsafe fn idalib_is_stkvar(flags: c_ulonglong, operand_index: i32) -> bool;
 
         unsafe fn idalib_get_input_file_path() -> String;
 
@@ -1172,36 +1170,6 @@ pub const fn from_ea(v: ea_t) -> u64 {
 pub mod entry {
     pub use super::ffi::{get_entry, get_entry_ordinal, get_entry_qty, uval_t};
     pub use super::ffix::{idalib_entry_forwarder, idalib_entry_name};
-
-    /// Returns the number of entry points (exports) in the database.
-    pub fn entry_qty() -> usize {
-        unsafe { get_entry_qty() }
-    }
-
-    /// Returns the ordinal of the entry point at the given index.
-    pub fn entry_ordinal(idx: usize) -> u64 {
-        unsafe { get_entry_ordinal(idx) }.0
-    }
-
-    /// Returns the address of the entry point with the given ordinal.
-    ///
-    /// Returns [`crate::BADADDR`] if no such entry point exists.
-    pub fn entry_address(ord: u64) -> u64 {
-        let ea = unsafe { get_entry(crate::c_ulonglong(ord)) };
-        crate::from_ea(ea)
-    }
-
-    /// Returns the name of the entry point with the given ordinal, if set.
-    pub fn entry_name(ord: u64) -> Option<String> {
-        let s = unsafe { idalib_entry_name(crate::c_ulonglong(ord)) }.ok()?;
-        if s.is_empty() { None } else { Some(s) }
-    }
-
-    /// Returns the forwarder string of the entry point with the given ordinal, if forwarded.
-    pub fn entry_forwarder(ord: u64) -> Option<String> {
-        let s = unsafe { idalib_entry_forwarder(crate::c_ulonglong(ord)) }.ok()?;
-        if s.is_empty() { None } else { Some(s) }
-    }
 }
 
 pub mod insn {
@@ -1297,16 +1265,16 @@ pub mod segment {
     pub use super::ffi::{
         SEG_ABSSYM, SEG_BSS, SEG_CODE, SEG_COMM, SEG_DATA, SEG_GRP, SEG_IMEM, SEG_IMP,
         SEG_MAX_SEGTYPE_CODE, SEG_NORM, SEG_NULL, SEG_UNDF, SEG_XTRN, SEGPERM_EXEC, SEGPERM_MAXVAL,
-        SEGPERM_READ, SEGPERM_WRITE, get_segm_by_name, get_segm_qty, getnseg, getseg, lock_segment,
+        SEGPERM_READ, SEGPERM_WRITE, get_fileregion_offset, get_segm_by_name, get_segm_qty, getnseg,
+        getseg, lock_segment,
         saAbs, saGroup, saRel_MAX_ALIGN_CODE, saRel4K, saRel32Bytes, saRel64Bytes, saRel128Bytes,
         saRel512Bytes, saRel1024Bytes, saRel2048Bytes, saRelByte, saRelDble, saRelPage, saRelPara,
         saRelQword, saRelWord, segment_t,
     };
 
     pub use super::ffix::{
-        idalib_get_fileregion_offset, idalib_segm_align,
-        idalib_segm_bitness, idalib_segm_bytes, idalib_segm_name, idalib_segm_perm,
-        idalib_segm_type,
+        idalib_segm_align, idalib_segm_bitness, idalib_segm_bytes, idalib_segm_name,
+        idalib_segm_perm, idalib_segm_type,
     };
 }
 
@@ -1314,12 +1282,11 @@ pub mod bytes {
     #[allow(non_camel_case_types)]
     pub type flags64_t = autocxx::c_ulonglong;
     pub use super::ffi::{
-        get_flags, is_byte, is_code, is_data, is_double, is_dword, is_float, is_head, is_off, is_oword,
-        is_qword, is_strlit, is_word,
+        get_flags, is_byte, is_code, is_data, is_double, is_dword, is_float, is_head, is_mapped,
+        is_off, is_oword, is_qword, is_stkvar, is_strlit, is_word,
     };
     pub use super::ffix::{
         idalib_get_byte, idalib_get_bytes, idalib_get_dword, idalib_get_qword, idalib_get_word,
-        idalib_is_mapped, idalib_is_stkvar,
     };
 }
 

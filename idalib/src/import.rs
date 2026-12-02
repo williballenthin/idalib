@@ -1,64 +1,38 @@
-use std::marker::PhantomData;
-
 use crate::Address;
-use crate::ffi::nalt::{idalib_get_imports, import_t};
-use crate::idb::IDB;
+use crate::ffi::nalt::import_t;
 
 #[derive(Debug, Clone)]
 pub struct Import {
-    module_name: String,
-    function_name: String,
+    module: Option<String>,
+    name: Option<String>,
     address: Address,
-    ordinal: u32,
+    ordinal: u64,
 }
 
 impl Import {
-    pub fn module_name(&self) -> &str {
-        &self.module_name
+    pub(crate) fn from_ffi(import: import_t) -> Self {
+        Self {
+            module: Some(import.module).filter(|module| !module.is_empty()),
+            name: Some(import.name).filter(|name| !name.is_empty()),
+            address: import.address,
+            ordinal: import.ordinal,
+        }
     }
 
-    pub fn function_name(&self) -> &str {
-        &self.function_name
+    pub fn module(&self) -> Option<&str> {
+        self.module.as_deref()
+    }
+
+    /// `None` for an import by ordinal.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
     }
 
     pub fn address(&self) -> Address {
         self.address
     }
 
-    pub fn ordinal(&self) -> u32 {
+    pub fn ordinal(&self) -> u64 {
         self.ordinal
-    }
-}
-
-pub struct ImportIterator<'a> {
-    imports: std::vec::IntoIter<import_t>,
-    _marker: PhantomData<&'a IDB>,
-}
-
-impl<'a> ImportIterator<'a> {
-    pub(crate) fn new() -> Self {
-        let mut imports = Vec::new();
-        unsafe { idalib_get_imports(&mut imports) };
-        Self {
-            imports: imports.into_iter(),
-            _marker: PhantomData,
-        }
-    }
-}
-
-impl<'a> Iterator for ImportIterator<'a> {
-    type Item = Import;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.imports.next().map(|import| Import {
-            module_name: import.module_name,
-            function_name: import.function_name,
-            address: import.address,
-            ordinal: import.ordinal,
-        })
-    }
-
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.imports.size_hint()
     }
 }

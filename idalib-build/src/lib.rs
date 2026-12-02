@@ -1,8 +1,5 @@
-use std::env;
-use std::fs;
 use std::path::{Path, PathBuf};
-
-use serde::Deserialize;
+use std::{env, fs};
 
 /// Returns the OS of the target being built (e.g., `linux`).
 fn target_os() -> String {
@@ -14,52 +11,37 @@ fn target_arch() -> String {
     env::var("CARGO_CFG_TARGET_ARCH").expect("CARGO_CFG_TARGET_ARCH should be set")
 }
 
-#[derive(Deserialize)]
-struct IdaConfig {
-    #[serde(rename = "Paths")]
-    paths: Option<IdaConfigPaths>,
-}
+/// The install directory that `ida-config.json` names (`Paths.ida-install-dir`), as hcli and
+/// the IDA installer write it, from `$IDAUSR` or the default user directory of the build host.
+fn ida_config_install_dir() -> Option<PathBuf> {
+    println!("cargo::rerun-if-env-changed=IDAUSR");
 
-#[derive(Deserialize)]
-struct IdaConfigPaths {
-    #[serde(rename = "ida-install-dir")]
-    ida_install_dir: Option<String>,
-}
-
-/// Try to read the IDA installation path from the IDA configuration file
-fn read_ida_config() -> Option<PathBuf> {
-    let config_dir = if let Ok(ida_usr) = env::var("IDAUSR") {
-        PathBuf::from(ida_usr)
-    } else {
-        #[cfg(target_os = "windows")]
-        {
-            PathBuf::from(env::var("APPDATA").ok()?)
-                .join("Hex-Rays")
-                .join("IDA Pro")
-        }
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
-        {
-            PathBuf::from(env::var("HOME").ok()?).join(".idapro")
-        }
-        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
-        {
-            return None;
-        }
+    let user_dir = match env::var_os("IDAUSR") {
+        Some(dir) => PathBuf::from(dir),
+        None if cfg!(windows) => PathBuf::from(env::var_os("APPDATA")?)
+            .join("Hex-Rays")
+            .join("IDA Pro"),
+        None => PathBuf::from(env::var_os("HOME")?).join(".idapro"),
     };
 
-    let config_path = config_dir.join("ida-config.json");
-    let contents = fs::read_to_string(&config_path).ok()?;
-    let config: IdaConfig = serde_json::from_str(&contents).ok()?;
-    let path_str = config.paths?.ida_install_dir?;
-    Some(PathBuf::from(path_str))
+    let config_path = user_dir.join("ida-config.json");
+    if !config_path.is_file() {
+        return None;
+    }
+    println!("cargo::rerun-if-changed={}", config_path.display());
+
+    let config =
+        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&config_path).ok()?).ok()?;
+    let mut path = PathBuf::from(config.get("Paths")?.get("ida-install-dir")?.as_str()?);
+    if target_os() == "macos" && path.extension().is_some_and(|ext| ext == "app") {
+        path.push("Contents");
+        path.push("MacOS");
+    }
+    Some(path)
 }
 
 fn link_path() -> PathBuf {
-    if let Some(mut path) = read_ida_config() {
-        if target_os() == "macos" && path.extension().is_some_and(|ext| ext == "app") {
-            path.push("Contents");
-            path.push("MacOS");
-        }
+    if let Some(path) = ida_config_install_dir().filter(|path| path.is_dir()) {
         return path;
     }
 

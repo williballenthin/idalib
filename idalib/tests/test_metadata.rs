@@ -1,19 +1,9 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
+use idalib::IDB;
 use idalib::meta::OSType;
-#[path = "../src/tests.rs"]
-mod tests;
 
-fn test_imagebase() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_imagebase(idb: &IDB) {
     let imagebase = idb.image_base();
     assert_eq!(
         imagebase, 0x10000000,
@@ -22,32 +12,23 @@ fn test_imagebase() {
     );
 }
 
-fn test_ostype() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_ostype(idb: &IDB) {
     assert_eq!(idb.meta().ostype(), OSType::WIN);
 }
 
-fn test_ostype_elf() {
-    const FILENAME: &str = "7351f8a40c5450557b24622417fc478d.elf_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_ostype_elf(idb: &IDB) {
     assert_eq!(idb.meta().ostype(), OSType::UNIX);
 }
 
-fn main() {
-    test_imagebase();
-    test_ostype();
-    test_ostype_elf();
+fn main() -> anyhow::Result<()> {
+    {
+        let idb = common::open(common::PMA_LAB_01_01)?;
+        test_imagebase(&idb);
+        test_ostype(&idb);
+    }
+    {
+        let idb = common::open(common::ELF_7351F)?;
+        test_ostype_elf(&idb);
+    }
+    Ok(())
 }

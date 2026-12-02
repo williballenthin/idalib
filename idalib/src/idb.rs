@@ -1,4 +1,5 @@
 use std::ffi::CString;
+use std::iter;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ops::{Bound, RangeBounds};
@@ -11,7 +12,9 @@ use crate::ffi::BADADDR;
 use crate::ffi::bytes::*;
 use crate::ffi::comments::{append_cmt, idalib_get_cmt, set_cmt};
 use crate::ffi::conversions::idalib_ea2str;
-
+use crate::ffi::entry::{
+    get_entry, get_entry_ordinal, get_entry_qty, idalib_entry_forwarder, idalib_entry_name,
+};
 use crate::ffi::func::{
     add_func, del_func, get_func, get_func_qty, getn_func, idalib_get_func_cmt, idalib_set_func_cmt,
 };
@@ -24,18 +27,17 @@ use crate::ffi::ida::{
     idalib_process_config_directive, is_decompiler_available, make_signatures, set_screen_ea,
 };
 use crate::ffi::insn::decode;
+use crate::ffi::nalt::idalib_get_imports;
 use crate::ffi::name::idalib_get_ea_name;
 use crate::ffi::plugin::find_plugin;
 use crate::ffi::processor::get_ph;
 use crate::ffi::search::{idalib_find_defined, idalib_find_imm, idalib_find_text};
-use crate::ffi::segment::{
-    get_segm_by_name, get_segm_qty, getnseg, getseg, idalib_get_fileregion_offset,
-};
+use crate::ffi::segment::{get_fileregion_offset, get_segm_by_name, get_segm_qty, getnseg, getseg};
 use crate::ffi::typeinf::{idalib_format_cfunc_decls, idalib_format_decls};
 use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2reg};
 use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
-use crate::import::ImportIterator;
+use crate::import::Import;
 use crate::insn::{Insn, Register, X86SegmentRegister};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
@@ -44,7 +46,7 @@ use crate::processor::Processor;
 use crate::segment::{Segment, SegmentId};
 use crate::strings::StringList;
 use crate::typeinf::FormatDeclsOptions;
-use crate::xref::{XRef, XRefFromIterator, XRefQuery, XRefToIterator};
+use crate::xref::{XRef, XRefQuery};
 use crate::{Address, AddressFlags, IDAError, IDARuntimeHandle, prepare_library};
 
 pub struct IDB {
@@ -263,8 +265,13 @@ impl IDB {
         Processor::from_ptr(ptr)
     }
 
-    pub fn entries(&self) -> crate::entry::EntryIterator<'_> {
-        crate::entry::EntryIterator::new()
+    pub fn entries(&self) -> EntryPointIter<'_> {
+        let limit = unsafe { get_entry_qty() };
+        EntryPointIter {
+            index: 0,
+            limit,
+            _marker: PhantomData,
+        }
     }
 
     pub fn function_at(&self, ea: Address) -> Option<Function<'_>> {
@@ -378,32 +385,17 @@ impl IDB {
         unsafe { get_func_qty() }
     }
 
-    fn bounds_to_range(&self, range: impl RangeBounds<Address>) -> (Address, Address) {
-        let start = match range.start_bound() {
-            Bound::Included(&s) => s,
-            Bound::Excluded(&s) => s.saturating_add(1),
-            Bound::Unbounded => 0,
-        };
-        let end = match range.end_bound() {
-            Bound::Included(&e) => e.saturating_add(1),
-            Bound::Excluded(&e) => e,
-            Bound::Unbounded => BADADDR.into(),
-        };
-        (start, end)
-    }
-
-    pub fn heads<'a>(&'a self, range: impl RangeBounds<Address>) -> HeadsIterator<'a> {
-        let (start, end) = self.bounds_to_range(range);
-        let first = if self.flags_at(start).is_head() {
+    /// The heads in `range`, starting at the first head at or after its start.
+    pub fn heads(&self, range: impl RangeBounds<Address>) -> impl Iterator<Item = Address> + '_ {
+        let (start, end) = bounds_to_range(range);
+        let first = if start >= end {
+            None
+        } else if self.flags_at(start).is_head() {
             Some(start)
         } else {
             self.next_head_with(start, end)
         };
-        HeadsIterator {
-            idb: self,
-            current: first,
-            end,
-        }
+        iter::successors(first, move |&ea| self.next_head_with(ea, end))
     }
 
     pub fn segment_at(&self, ea: Address) -> Option<Segment<'_>> {
@@ -446,8 +438,8 @@ impl IDB {
     }
 
     pub fn file_offset(&self, ea: Address) -> Option<u64> {
-        let offset = unsafe { idalib_get_fileregion_offset(ea.into()) };
-        u64::try_from(offset).ok()
+        let offset = unsafe { get_fileregion_offset(ea.into()) };
+        u64::try_from(offset.0).ok()
     }
 
     pub fn register_by_name(&self, name: impl AsRef<str>) -> Option<Register> {
@@ -486,18 +478,12 @@ impl IDB {
         }
     }
 
-    pub fn xrefs_to<'a>(&'a self, ea: Address) -> impl Iterator<Item = XRef<'a>> + 'a {
-        let first_xref = self.first_xref_to(ea, XRefQuery::ALL);
-        XRefToIterator {
-            current: first_xref,
-        }
+    pub fn xrefs_to(&self, ea: Address) -> impl Iterator<Item = XRef<'_>> {
+        iter::successors(self.first_xref_to(ea, XRefQuery::ALL), XRef::next_to)
     }
 
-    pub fn xrefs_from<'a>(&'a self, ea: Address) -> impl Iterator<Item = XRef<'a>> + 'a {
-        let first_xref = self.first_xref_from(ea, XRefQuery::ALL);
-        XRefFromIterator {
-            current: first_xref,
-        }
+    pub fn xrefs_from(&self, ea: Address) -> impl Iterator<Item = XRef<'_>> {
+        iter::successors(self.first_xref_from(ea, XRefQuery::ALL), XRef::next_from)
     }
 
     pub fn get_cmt(&self, ea: Address) -> Option<String> {
@@ -719,13 +705,14 @@ impl IDB {
         buf
     }
 
-    pub fn get_name(&self, ea: Address) -> Option<String> {
+    /// The name at `ea`, including dummy names such as `sub_10001000`.
+    pub fn name_at(&self, ea: Address) -> Option<String> {
         let name = unsafe { idalib_get_ea_name(ea.into()) };
         if name.is_empty() { None } else { Some(name) }
     }
 
     pub fn is_mapped(&self, ea: Address) -> bool {
-        unsafe { idalib_is_mapped(ea.into()) }
+        unsafe { is_mapped(ea.into()) }
     }
 
     pub fn find_plugin(
@@ -750,8 +737,12 @@ impl IDB {
         self.find_plugin(name, true)
     }
 
-    pub fn imports(&self) -> ImportIterator<'_> {
-        ImportIterator::new()
+    pub fn imports(&self) -> Result<impl Iterator<Item = Import>, IDAError> {
+        let mut imports = Vec::new();
+        if !unsafe { idalib_get_imports(&mut imports) } {
+            return Err(IDAError::ffi_with("failed to enumerate imports"));
+        }
+        Ok(imports.into_iter().map(Import::from_ffi))
     }
 }
 
@@ -767,28 +758,85 @@ impl Drop for IDB {
     }
 }
 
-pub struct HeadsIterator<'a> {
-    idb: &'a IDB,
-    current: Option<Address>,
-    end: Address,
+fn bounds_to_range(range: impl RangeBounds<Address>) -> (Address, Address) {
+    let start = match range.start_bound() {
+        Bound::Included(&s) => s,
+        Bound::Excluded(&s) => s.saturating_add(1),
+        Bound::Unbounded => 0,
+    };
+    let end = match range.end_bound() {
+        Bound::Included(&e) => e.saturating_add(1),
+        Bound::Excluded(&e) => e,
+        Bound::Unbounded => BADADDR.into(),
+    };
+    (start, end)
 }
 
-impl<'a> Iterator for HeadsIterator<'a> {
-    type Item = Address;
+#[derive(Debug)]
+pub struct EntryPoint<'a> {
+    address: Address,
+    ordinal: u64,
+    _marker: PhantomData<&'a IDB>,
+}
 
-    fn next(&mut self) -> Option<Self::Item> {
-        let current = self.current?;
+impl EntryPoint<'_> {
+    pub fn address(&self) -> Address {
+        self.address
+    }
 
-        if current >= self.end {
-            self.current = None;
-            return None;
+    /// The export ordinal. For an entry without one, such as the entry point of a PE file or a
+    /// symbol of an ELF file, IDA uses the address.
+    pub fn ordinal(&self) -> u64 {
+        self.ordinal
+    }
+
+    pub fn name(&self) -> Option<String> {
+        let name = unsafe { idalib_entry_name(self.ordinal.into()) }.ok()?;
+        if name.is_empty() { None } else { Some(name) }
+    }
+
+    /// The forwarder of a forwarded export, such as `KERNEL32.BaseThreadInitThunk`.
+    pub fn forwarder(&self) -> Option<String> {
+        let forwarder = unsafe { idalib_entry_forwarder(self.ordinal.into()) }.ok()?;
+        if forwarder.is_empty() {
+            None
+        } else {
+            Some(forwarder)
         }
-
-        let next_addr = self.idb.next_head_with(current, self.end);
-        self.current = next_addr;
-
-        Some(current)
     }
 }
 
+pub struct EntryPointIter<'a> {
+    index: usize,
+    limit: usize,
+    _marker: PhantomData<&'a IDB>,
+}
 
+impl<'a> Iterator for EntryPointIter<'a> {
+    type Item = EntryPoint<'a>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.index < self.limit {
+            let index = self.index;
+            self.index += 1;
+
+            let ordinal = unsafe { get_entry_ordinal(index) };
+            let addr = unsafe { get_entry(ordinal) };
+
+            if addr != BADADDR {
+                return Some(EntryPoint {
+                    address: addr.into(),
+                    ordinal: ordinal.0,
+                    _marker: PhantomData,
+                });
+            }
+        }
+
+        None
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let lim = self.limit - self.index;
+        (0, Some(lim))
+    }
+}

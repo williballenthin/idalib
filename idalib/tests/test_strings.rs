@@ -1,26 +1,12 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
-#[path = "../src/tests.rs"]
-mod tests;
+use idalib::IDB;
 
 // .data:10026038 ; CHAR Name[]
 // .data:10026038 Name            db 'SADFHUHF',0         ; DATA XREF: DllMain(x,x,x)+38↑o
 // .data:10026038                                         ; DllMain(x,x,x)+57↑o
 
-fn open_pma01() -> (TempDir, IDB) {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-    let idb = IDB::open(dst).unwrap();
-    (dir, idb)
-}
-
-fn test_get_strings() {
-    let (_dir, idb) = open_pma01();
-
+fn test_get_strings(idb: &IDB) {
     let strings: Vec<_> = idb.strings().iter().map(|(_, s)| s).collect();
     assert_eq!(
         strings,
@@ -45,6 +31,8 @@ fn test_get_strings() {
     );
 }
 
-fn main() {
-    test_get_strings();
+fn main() -> anyhow::Result<()> {
+    let idb = common::open(common::PMA_LAB_01_01)?;
+    test_get_strings(&idb);
+    Ok(())
 }

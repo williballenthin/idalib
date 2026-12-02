@@ -1,8 +1,6 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
-#[path = "../src/tests.rs"]
-mod tests;
+use idalib::IDB;
 
 // .text:10001000                         sub_10001000 proc near
 // .text:10001000                         arg_0= dword ptr  4
@@ -18,15 +16,7 @@ mod tests;
 // 10001010  B8 F8 11 00 00 E8 06 02  00 00 8B 84 24 00 12 00  ............$...
 // 10001020  00 53 55 56 83 F8 01 57  0F 85 BA 01 00 00 A0 54  .SUV...W.......T
 
-fn test_heads_iterator() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_heads_iterator(idb: &IDB) {
     let start_addr = 0x10001000u64;
     let end_addr = 0x10001020u64;
 
@@ -45,21 +35,15 @@ fn test_heads_iterator() {
     }
 }
 
-fn test_heads_start_inside_item() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_heads_start_inside_item(idb: &IDB) {
     // 0x10001001 is the second byte of `mov eax, ecx`, so the first head is 0x10001002
     let heads: Vec<_> = idb.heads(0x10001001..0x10001008).collect();
     assert_eq!(heads, [0x10001002, 0x10001006]);
 }
 
-fn main() {
-    test_heads_iterator();
-    test_heads_start_inside_item();
+fn main() -> anyhow::Result<()> {
+    let idb = common::open(common::PMA_LAB_01_01)?;
+    test_heads_iterator(&idb);
+    test_heads_start_inside_item(&idb);
+    Ok(())
 }

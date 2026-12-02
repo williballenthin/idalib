@@ -1,9 +1,7 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
+use idalib::IDB;
 use idalib::segment::{SegmentPermissions, SegmentType};
-#[path = "../src/tests.rs"]
-mod tests;
 
 #[derive(Debug, Clone, PartialEq)]
 struct ExpectedSegment {
@@ -21,15 +19,7 @@ struct ExpectedSegment {
     is_visible: bool,
 }
 
-fn test_segments() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_segments(idb: &IDB) {
     let expected_segments: Vec<ExpectedSegment> = vec![
         ExpectedSegment {
             name: ".text".to_string(),
@@ -176,22 +166,16 @@ fn test_segments() {
     }
 }
 
-fn test_fileregion_functions() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_fileregion_functions(idb: &IDB) {
     // .text starts at 0x10001000, at file offset 0x1000
     assert_eq!(idb.file_offset(0x10001000), Some(0x1000));
 
     assert_eq!(idb.file_offset(0x99999999), None);
 }
 
-fn main() {
-    test_segments();
-    test_fileregion_functions();
+fn main() -> anyhow::Result<()> {
+    let idb = common::open(common::PMA_LAB_01_01)?;
+    test_segments(&idb);
+    test_fileregion_functions(&idb);
+    Ok(())
 }

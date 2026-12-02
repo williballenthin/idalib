@@ -1,8 +1,6 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
-#[path = "../src/tests.rs"]
-mod tests;
+use idalib::IDB;
 
 // .text:10001000                         sub_10001000 proc near
 // .text:10001000                         arg_0= dword ptr  4
@@ -15,15 +13,7 @@ mod tests;
 
 // 10001000  8B C1 8B 4C 24 04 8A 11  88 10 C2 04 00 90 90 90  ...L$...........
 
-fn test_instruction_mnemonics() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_instruction_mnemonics(idb: &IDB) {
     const EXPECTED_MNEMONICS: &[(u64, &str); 5] = &[
         (0x10001000, "mov"),
         (0x10001002, "mov"),
@@ -40,6 +30,8 @@ fn test_instruction_mnemonics() {
     }
 }
 
-fn main() {
-    test_instruction_mnemonics();
+fn main() -> anyhow::Result<()> {
+    let idb = common::open(common::PMA_LAB_01_01)?;
+    test_instruction_mnemonics(&idb);
+    Ok(())
 }

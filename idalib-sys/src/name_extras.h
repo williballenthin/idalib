@@ -6,8 +6,8 @@
 
 rust::String idalib_get_ea_name(ea_t ea) {
   qstring name;
-  if (get_ea_name(&name, ea)) {
-    return rust::String(name.c_str());
+  if (get_ea_name(&name, ea) > 0) {
+    return rust::String::lossy(name.c_str(), name.length());
   } else {
     return rust::String();
   }

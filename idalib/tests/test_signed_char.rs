@@ -1,31 +1,15 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
-#[path = "../src/tests.rs"]
-mod tests;
+use idalib::IDB;
 
-// The accessors exercised here return `i8` while the SDK declares the fields as
-// plain `char`, which is signed on x86-64 and unsigned on AArch64. Without a
-// conversion the crate only compiles on one of the two, so these values are
-// what must come back on both.
+// These accessors return `i8`, while the SDK declares the fields as plain `char`, which is
+// signed on x86-64 and unsigned on AArch64.
 //
 // .text:10001002 8B 4C 24 04             mov     ecx, [esp+arg_0]
 //
-// Operand 1 is a displacement operand whose bytes begin at offset 3 of the
-// instruction, with the has-SIB flag in specflag1 and the SIB byte itself,
-// 0x24, in specflag2. Nothing in this binary sets the top bit of any of these
-// fields, so sign handling itself is pinned by the unit tests beside
-// `as_signed_char`.
+// Operand 1 is a displacement operand whose bytes begin at offset 3 of the instruction.
 
-fn test_operand_byte_offsets() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
+fn test_operand_byte_offsets(idb: &IDB) {
     let insn = idb.insn_at(0x10001002).unwrap();
     let op = insn.operand(1).unwrap();
 
@@ -36,14 +20,7 @@ fn test_operand_byte_offsets() {
     assert_eq!(reg_op.offb(), 0, "register operand has no bytes of its own");
 }
 
-fn test_metadata_signed_fields() {
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
+fn test_metadata_signed_fields(idb: &IDB) {
     let metadata = idb.meta();
 
     assert_eq!(
@@ -58,7 +35,9 @@ fn test_metadata_signed_fields() {
     );
 }
 
-fn main() {
-    test_operand_byte_offsets();
-    test_metadata_signed_fields();
+fn main() -> anyhow::Result<()> {
+    let idb = common::open(common::PMA_LAB_01_01)?;
+    test_operand_byte_offsets(&idb);
+    test_metadata_signed_fields(&idb);
+    Ok(())
 }

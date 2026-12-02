@@ -1,51 +1,26 @@
-use tempdir::TempDir;
+mod common;
 
-use idalib::idb::IDB;
-#[path = "../src/tests.rs"]
-mod tests;
+use idalib::IDB;
 
-fn test_entry_point_count() {
-    // Practical Malware Analysis Lab 01-01.dll_ has no named exports but
-    // IDA records its AddressOfEntryPoint as an entry point.
-    const FILENAME: &str = "Practical Malware Analysis Lab 01-01.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
-    let entries: Vec<_> = idb.entries().collect();
-    // At minimum the PE entry point should be present.
-    assert!(
-        !entries.is_empty(),
-        "expected at least one entry point (PE entry point)"
+fn test_entry_point_count(idb: &IDB) {
+    // Lab 01-01 exports nothing; IDA records the PE entry point, with its address as the ordinal
+    let entries: Vec<_> = idb
+        .entries()
+        .map(|e| (e.address(), e.ordinal(), e.name(), e.forwarder()))
+        .collect();
+    assert_eq!(
+        entries,
+        [(
+            0x100012fa,
+            0x100012fa,
+            Some("DllEntryPoint".to_owned()),
+            None
+        )]
     );
-
-    for e in &entries {
-        assert!(
-            e.address() != 0,
-            "entry point with ordinal {} has zero address",
-            e.ordinal()
-        );
-        assert!(
-            e.ordinal() != 0,
-            "entry point at {:#x} has zero ordinal",
-            e.address()
-        );
-    }
 }
 
-fn test_export_enumeration() {
+fn test_export_enumeration(idb: &IDB) {
     // Practical Malware Analysis Lab 03-02.dll_ has five named exports.
-    const FILENAME: &str = "Practical Malware Analysis Lab 03-02.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
     let entries: Vec<_> = idb.entries().collect();
 
     // From the PE export directory:
@@ -83,16 +58,8 @@ fn test_export_enumeration() {
     }
 }
 
-fn test_forwarded_exports() {
+fn test_forwarded_exports(idb: &IDB) {
     // every export of this DLL forwards to a misspelled "vresion.dll"
-    const FILENAME: &str = "ea2876e9175410b6f6719f80ee44b9553960758c7d0f7bed73c0fe9a78d8e669.dll_";
-    let dir = TempDir::new("idalib-rs-tests").unwrap();
-    let dst = dir.path().join(FILENAME);
-    let src = tests::get_test_file_path(FILENAME);
-    std::fs::copy(&src, &dst).unwrap();
-
-    let idb = IDB::open(dst).unwrap();
-
     let entry = idb
         .entries()
         .find(|e| e.ordinal() == 1)
@@ -105,8 +72,18 @@ fn test_forwarded_exports() {
     );
 }
 
-fn main() {
-    test_entry_point_count();
-    test_export_enumeration();
-    test_forwarded_exports();
+fn main() -> anyhow::Result<()> {
+    {
+        let idb = common::open(common::PMA_LAB_01_01)?;
+        test_entry_point_count(&idb);
+    }
+    {
+        let idb = common::open(common::PMA_LAB_03_02)?;
+        test_export_enumeration(&idb);
+    }
+    {
+        let idb = common::open(common::DLL_EA2876)?;
+        test_forwarded_exports(&idb);
+    }
+    Ok(())
 }

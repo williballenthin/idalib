@@ -79,7 +79,6 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 pub mod bookmarks;
 pub mod decompiler;
-pub mod entry;
 pub mod func;
 pub mod idb;
 pub mod import;
@@ -93,9 +92,6 @@ pub mod segment;
 pub mod strings;
 pub mod typeinf;
 pub mod xref;
-
-#[cfg(test)]
-pub mod tests;
 
 pub use idalib_sys as ffi;
 
@@ -174,7 +170,7 @@ impl<'a> AddressFlags<'a> {
     }
 
     pub fn is_stkvar(&self, n: usize) -> bool {
-        unsafe { ffi::bytes::idalib_is_stkvar(self.flags, n as i32) }
+        unsafe { ffi::bytes::is_stkvar(self.flags, (n as i32).into()) }
     }
 }
 
