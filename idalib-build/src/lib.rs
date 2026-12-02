@@ -1,5 +1,8 @@
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
 
 /// Returns the OS of the target being built (e.g., `linux`).
 fn target_os() -> String {
@@ -11,7 +14,55 @@ fn target_arch() -> String {
     env::var("CARGO_CFG_TARGET_ARCH").expect("CARGO_CFG_TARGET_ARCH should be set")
 }
 
+#[derive(Deserialize)]
+struct IdaConfig {
+    #[serde(rename = "Paths")]
+    paths: Option<IdaConfigPaths>,
+}
+
+#[derive(Deserialize)]
+struct IdaConfigPaths {
+    #[serde(rename = "ida-install-dir")]
+    ida_install_dir: Option<String>,
+}
+
+/// Try to read the IDA installation path from the IDA configuration file
+fn read_ida_config() -> Option<PathBuf> {
+    let config_dir = if let Ok(ida_usr) = env::var("IDAUSR") {
+        PathBuf::from(ida_usr)
+    } else {
+        #[cfg(target_os = "windows")]
+        {
+            PathBuf::from(env::var("APPDATA").ok()?)
+                .join("Hex-Rays")
+                .join("IDA Pro")
+        }
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            PathBuf::from(env::var("HOME").ok()?).join(".idapro")
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+        {
+            return None;
+        }
+    };
+
+    let config_path = config_dir.join("ida-config.json");
+    let contents = fs::read_to_string(&config_path).ok()?;
+    let config: IdaConfig = serde_json::from_str(&contents).ok()?;
+    let path_str = config.paths?.ida_install_dir?;
+    Some(PathBuf::from(path_str))
+}
+
 fn link_path() -> PathBuf {
+    if let Some(mut path) = read_ida_config() {
+        if target_os() == "macos" && path.extension().is_some_and(|ext| ext == "app") {
+            path.push("Contents");
+            path.push("MacOS");
+        }
+        return path;
+    }
+
     match target_os().as_str() {
         "macos" => PathBuf::from("/Applications/IDA Professional 9.5.app/Contents/MacOS"),
         "linux" => PathBuf::from(env::var("HOME").unwrap()).join("ida-pro-9.5"),
