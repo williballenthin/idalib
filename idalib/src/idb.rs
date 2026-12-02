@@ -2,16 +2,21 @@ use std::ffi::CString;
 use std::iter;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
-use std::ops::{Bound, RangeBounds};
+use std::ops::{Bound, Range, RangeBounds};
 #[cfg(not(feature = "plugin"))]
 use std::path::{Path, PathBuf};
 
+use autocxx::prelude::*;
+
+use crate::auto::AnalysisQueue;
 use crate::bookmarks::Bookmarks;
 use crate::decompiler::CFunction;
 use crate::ffi::BADADDR;
+use crate::ffi::auto::{auto_is_ok, auto_mark_range};
 use crate::ffi::bytes::*;
 use crate::ffi::comments::{append_cmt, idalib_get_cmt, set_cmt};
 use crate::ffi::conversions::idalib_ea2str;
+use crate::ffi::dbg::is_debugger_on;
 use crate::ffi::entry::{
     get_entry, get_entry_ordinal, get_entry_qty, idalib_entry_forwarder, idalib_entry_name,
 };
@@ -29,22 +34,31 @@ use crate::ffi::ida::{
 use crate::ffi::insn::decode;
 use crate::ffi::nalt::idalib_get_imports;
 use crate::ffi::name::idalib_get_ea_name;
+use crate::ffi::netnode::idalib_netnode_check;
 use crate::ffi::plugin::find_plugin;
 use crate::ffi::processor::get_ph;
 use crate::ffi::search::{idalib_find_defined, idalib_find_imm, idalib_find_text};
-use crate::ffi::segment::{get_fileregion_offset, get_segm_by_name, get_segm_qty, getnseg, getseg};
+use crate::ffi::segment::{
+    get_fileregion_offset, get_segm_by_name, get_segm_qty, getnseg, getseg, move_segm_code_t,
+    rebase_program, set_segment_addressing,
+};
+use crate::ffi::strings::{
+    idalib_synth_string_set_strings, synth_string_forget, synth_string_register_provider,
+};
 use crate::ffi::typeinf::{idalib_format_cfunc_decls, idalib_format_decls};
 use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2reg};
 use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
+use crate::hooks::{IDBEventHook, IDBEvents, hook_idb_events};
 use crate::import::Import;
 use crate::insn::{Insn, Register, X86SegmentRegister};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
+use crate::netnode::NetNode;
 use crate::plugin::Plugin;
 use crate::processor::Processor;
-use crate::segment::{Segment, SegmentId};
-use crate::strings::StringList;
+use crate::segment::{MoveSegmentFlags, Segment, SegmentId};
+use crate::strings::{StringList, SyntheticString};
 use crate::typeinf::FormatDeclsOptions;
 use crate::xref::{XRef, XRefQuery};
 use crate::{Address, AddressFlags, IDAError, IDARuntimeHandle, prepare_library};
@@ -713,6 +727,136 @@ impl IDB {
 
     pub fn is_mapped(&self, ea: Address) -> bool {
         unsafe { is_mapped(ea.into()) }
+    }
+
+    /// The `size` bytes at `ea`, with `None` for each byte that has no value, such as a byte of
+    /// `.bss`.
+    pub fn get_loaded_bytes(&self, ea: Address, size: usize) -> Result<Vec<Option<u8>>, IDAError> {
+        let mut bytes = vec![0; size];
+        let mut mask = vec![0; size.div_ceil(8)];
+        let read = unsafe { idalib_get_loaded_bytes(ea.into(), &mut bytes, &mut mask) };
+        if read < 0 {
+            return Err(IDAError::ffi_with(format!(
+                "failed to read {size:#x} bytes at {ea:#x}"
+            )));
+        }
+        Ok(bytes
+            .into_iter()
+            .enumerate()
+            .map(|(i, byte)| (mask[i / 8] & (1 << (i % 8)) != 0).then_some(byte))
+            .collect())
+    }
+
+    /// Queue the addresses for auto-analysis, which runs at the next [`IDB::auto_wait`].
+    pub fn mark_for_analysis(&mut self, range: Range<Address>, queue: AnalysisQueue) {
+        unsafe {
+            auto_mark_range(
+                range.start.into(),
+                range.end.into(),
+                c_int(queue.as_atype()),
+            )
+        }
+    }
+
+    /// Whether all the auto-analysis queues are empty.
+    pub fn is_auto_analysis_done(&self) -> bool {
+        unsafe { auto_is_ok() }
+    }
+
+    /// Move every segment of the program by `delta` bytes.
+    pub fn rebase(&mut self, delta: i64, flags: MoveSegmentFlags) -> Result<(), IDAError> {
+        let code = unsafe { rebase_program(c_longlong(delta), c_int(flags.bits())) };
+        if code == move_segm_code_t::MOVE_SEGM_OK {
+            Ok(())
+        } else {
+            Err(IDAError::ffi_with(format!(
+                "failed to rebase the program: error code {}",
+                code as i32
+            )))
+        }
+    }
+
+    /// Change the addressing mode of the segment at `ea`, with the values that
+    /// [`Segment::bitness`] returns: 0 for 16-bit, 1 for 32-bit, and 2 for 64-bit. IDA deletes
+    /// the instructions, comments, and names of the segment.
+    pub fn set_segment_bitness(&mut self, ea: Address, bitness: usize) -> Result<(), IDAError> {
+        if unsafe { set_segment_addressing(ea.into(), bitness) } {
+            Ok(())
+        } else {
+            Err(IDAError::ffi_with(format!(
+                "failed to set the bitness of the segment at {ea:#x}"
+            )))
+        }
+    }
+
+    /// Whether a debugger session is active.
+    pub fn is_debugger_on(&self) -> bool {
+        unsafe { is_debugger_on() }
+    }
+
+    pub fn find_netnode(&self, name: impl AsRef<str>) -> Option<NetNode<'_>> {
+        self.check_netnode(name.as_ref(), false)
+    }
+
+    /// The netnode with the name, which is created when the database has none.
+    pub fn create_netnode(&mut self, name: impl AsRef<str>) -> Result<NetNode<'_>, IDAError> {
+        let name = name.as_ref();
+        self.check_netnode(name, true)
+            .ok_or_else(|| IDAError::ffi_with(format!("failed to create netnode {name:?}")))
+    }
+
+    fn check_netnode(&self, name: &str, create: bool) -> Option<NetNode<'_>> {
+        if name.is_empty() {
+            return None;
+        }
+        let mut id = 0;
+        unsafe { idalib_netnode_check(name, create, &mut id) }.then(|| NetNode::from_id(id))
+    }
+
+    /// Show the name in the Strings window for the synthetic strings of the provider, until the
+    /// database closes. `id` is from the range that IDA leaves to plugins (0x80 and up).
+    pub fn register_synthetic_string_provider(
+        &mut self,
+        id: u8,
+        name: impl AsRef<str>,
+    ) -> Result<(), IDAError> {
+        let name = CString::new(name.as_ref()).map_err(IDAError::ffi)?;
+        if unsafe { synth_string_register_provider(id, name.as_ptr()) } {
+            Ok(())
+        } else {
+            Err(IDAError::ffi_with(format!(
+                "failed to register synthetic string provider {id:#x}"
+            )))
+        }
+    }
+
+    /// Replace the synthetic strings of the provider at `ea`. IDA stores about one kilobyte at
+    /// an address, so when the strings do not fit, it keeps the first ones, cuts or drops the
+    /// rest, and this returns an error.
+    pub fn set_synthetic_strings(
+        &mut self,
+        provider: u8,
+        ea: Address,
+        strings: &[SyntheticString],
+    ) -> Result<(), IDAError> {
+        let strings: Vec<_> = strings.iter().map(SyntheticString::to_ffi).collect();
+        if unsafe { idalib_synth_string_set_strings(provider, ea.into(), &strings) } {
+            Ok(())
+        } else {
+            Err(IDAError::ffi_with(format!(
+                "failed to store all the synthetic strings at {ea:#x}"
+            )))
+        }
+    }
+
+    /// Remove the synthetic strings of the provider in the range.
+    pub fn forget_synthetic_strings(&mut self, provider: u8, range: Range<Address>) {
+        unsafe { synth_string_forget(provider, range.start.into(), range.end.into()) }
+    }
+
+    /// Call the handler for the events of the database, until the returned hook is dropped.
+    pub fn hook_events(&self, handler: impl IDBEvents) -> Result<IDBEventHook, IDAError> {
+        hook_idb_events(handler)
     }
 
     pub fn find_plugin(

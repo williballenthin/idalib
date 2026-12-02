@@ -261,6 +261,10 @@ bool idalib_inf_show_repeatables() { return inf_show_repeatables(); }
 bool idalib_inf_show_all_comments() { return inf_show_all_comments(); }
 bool idalib_inf_set_show_all_comments() { return inf_set_show_all_comments(); }
 
+bool idalib_inf_set_32bit(bool value) { return inf_set_32bit(value); }
+
+bool idalib_inf_set_64bit(bool value) { return inf_set_64bit(value); }
+
 bool idalib_inf_hide_comments() { return inf_hide_comments(); }
 
 bool idalib_inf_show_src_linnum() { return inf_show_src_linnum(); }

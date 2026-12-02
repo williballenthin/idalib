@@ -185,6 +185,12 @@ impl<'a> Function<'a> {
         self.ptr.cast()
     }
 
+    /// The change of the stack pointer that IDA records at `ea`, the end of the instruction
+    /// that changes it, or 0 when it records none there.
+    pub fn sp_delta_at(&self, ea: Address) -> i64 {
+        unsafe { get_func_sp_delta(self.start_address().into(), ea.into()).into() }
+    }
+
     pub fn start_address(&self) -> Address {
         unsafe { (*self.as_range_t()).start_ea.into() }
     }

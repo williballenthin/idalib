@@ -27,6 +27,19 @@ bitflags! {
     }
 }
 
+bitflags! {
+    /// How [`IDB::rebase`](crate::IDB::rebase) moves the program.
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct MoveSegmentFlags: i32 {
+        const SILENT = MSF_SILENT as _;
+        const NOFIX = MSF_NOFIX as _;
+        const LDKEEP = MSF_LDKEEP as _;
+        const FIXONCE = MSF_FIXONCE as _;
+        const PRIORITY = MSF_PRIORITY as _;
+        const NETNODES = MSF_NETNODES as _;
+    }
+}
+
 impl SegmentPermissions {
     pub fn is_executable(&self) -> bool {
         self.contains(SegmentPermissions::EXEC)

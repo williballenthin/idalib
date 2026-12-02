@@ -62,7 +62,9 @@ include_cpp! {
 
     #include "auto.hpp"
     #include "bytes.hpp"
+    #include "dbg.hpp"
     #include "entry.hpp"
+    #include "frame.hpp"
     #include "funcs.hpp"
     #include "gdl.hpp"
     #include "hexrays.hpp"
@@ -92,6 +94,8 @@ include_cpp! {
     generate_pod!("uval_t")
 
     // auto
+    generate!("auto_is_ok")
+    generate!("auto_mark_range")
     generate!("auto_wait")
 
     // bytes
@@ -145,6 +149,7 @@ include_cpp! {
     generate!("get_func")
     generate!("get_func_num")
     generate!("get_func_qty")
+    generate!("get_func_sp_delta")
     generate!("getn_func")
 
     generate!("calc_thunk_func_target")
@@ -270,6 +275,9 @@ include_cpp! {
     generate!("getnseg")
     generate!("get_segm_qty")
     generate!("get_segm_by_name")
+    generate!("set_segment_addressing")
+    generate!("rebase_program")
+    generate!("move_segm_code_t")
 
     generate!("SEG_NORM")
     generate!("SEG_XTRN")
@@ -374,6 +382,9 @@ include_cpp! {
 
     generate!("has_external_refs")
 
+    // dbg
+    generate!("is_debugger_on")
+
     // comments
     generate!("set_cmt")
     generate!("append_cmt")
@@ -382,6 +393,8 @@ include_cpp! {
     generate!("build_strlist")
     generate!("clear_strlist")
     generate!("get_strlist_qty")
+    generate!("synth_string_register_provider")
+    generate!("synth_string_forget")
 
     // typeinf
     generate!("PDF_INCL_DEPS")
@@ -672,19 +685,19 @@ pub mod inf {
         idalib_inf_pack_stkargs, idalib_inf_prefix_show_funcoff, idalib_inf_prefix_show_segaddr,
         idalib_inf_prefix_show_stack, idalib_inf_prefix_truncate_opcode_bytes,
         idalib_inf_propagate_regargs, idalib_inf_propagate_stkargs, idalib_inf_readonly_idb,
-        idalib_inf_rename_jumpfunc, idalib_inf_rename_nullsub, idalib_inf_set_show_all_comments,
-        idalib_inf_set_show_hidden_funcs, idalib_inf_set_show_hidden_insns,
-        idalib_inf_set_show_hidden_segms, idalib_inf_should_create_stkvars,
-        idalib_inf_should_trace_sp, idalib_inf_show_all_comments, idalib_inf_show_auto,
-        idalib_inf_show_hidden_funcs, idalib_inf_show_hidden_insns, idalib_inf_show_hidden_segms,
-        idalib_inf_show_line_pref, idalib_inf_show_repeatables, idalib_inf_show_src_linnum,
-        idalib_inf_show_void, idalib_inf_show_xref_fncoff, idalib_inf_show_xref_seg,
-        idalib_inf_show_xref_tmarks, idalib_inf_show_xref_val, idalib_inf_stack_ldbl,
-        idalib_inf_stack_varargs, idalib_inf_strlit_autocmt, idalib_inf_strlit_name_bit,
-        idalib_inf_strlit_names, idalib_inf_strlit_savecase, idalib_inf_strlit_serial_names,
-        idalib_inf_test_mode, idalib_inf_trace_flow, idalib_inf_truncate_on_del,
-        idalib_inf_unicode_strlits, idalib_inf_use_allasm, idalib_inf_use_flirt,
-        idalib_inf_use_gcc_layout,
+        idalib_inf_rename_jumpfunc, idalib_inf_rename_nullsub, idalib_inf_set_32bit,
+        idalib_inf_set_64bit, idalib_inf_set_show_all_comments, idalib_inf_set_show_hidden_funcs,
+        idalib_inf_set_show_hidden_insns, idalib_inf_set_show_hidden_segms,
+        idalib_inf_should_create_stkvars, idalib_inf_should_trace_sp, idalib_inf_show_all_comments,
+        idalib_inf_show_auto, idalib_inf_show_hidden_funcs, idalib_inf_show_hidden_insns,
+        idalib_inf_show_hidden_segms, idalib_inf_show_line_pref, idalib_inf_show_repeatables,
+        idalib_inf_show_src_linnum, idalib_inf_show_void, idalib_inf_show_xref_fncoff,
+        idalib_inf_show_xref_seg, idalib_inf_show_xref_tmarks, idalib_inf_show_xref_val,
+        idalib_inf_stack_ldbl, idalib_inf_stack_varargs, idalib_inf_strlit_autocmt,
+        idalib_inf_strlit_name_bit, idalib_inf_strlit_names, idalib_inf_strlit_savecase,
+        idalib_inf_strlit_serial_names, idalib_inf_test_mode, idalib_inf_trace_flow,
+        idalib_inf_truncate_on_del, idalib_inf_unicode_strlits, idalib_inf_use_allasm,
+        idalib_inf_use_flirt, idalib_inf_use_gcc_layout,
     };
 }
 
@@ -748,6 +761,33 @@ pub mod plugin {
 // ```
 pub(crate) use plugin::PlugMod;
 
+pub mod hooks {
+    pub use super::ffix::{idalib_hook_idb_events, idalib_idb_listener_t};
+
+    /// The database events that a listener receives.
+    pub trait IDBEventBridge: 'static {
+        fn auto_empty_finally(&mut self);
+    }
+
+    pub struct IDBEventSink {
+        inner: Box<dyn IDBEventBridge>,
+    }
+
+    impl IDBEventSink {
+        pub fn new<T: IDBEventBridge>(inner: T) -> Self {
+            Self {
+                inner: Box::new(inner),
+            }
+        }
+
+        pub fn auto_empty_finally(&mut self) {
+            self.inner.auto_empty_finally();
+        }
+    }
+}
+
+pub(crate) use hooks::IDBEventSink;
+
 pub mod pod {
     #![allow(non_camel_case_types)]
     #![allow(non_upper_case_globals)]
@@ -782,6 +822,13 @@ mod ffix {
         ordinal: u64,
     }
 
+    struct synth_string_data_t {
+        text: String,
+        flags: u32,
+        uses: Vec<u64>,
+        parts: Vec<u64>,
+    }
+
     #[derive(Default)]
     struct func_tail_t {
         start_ea: u64,
@@ -793,6 +840,10 @@ mod ffix {
 
         fn run(self: &mut PlugMod, arg: usize) -> bool;
         fn term(self: &mut PlugMod);
+
+        type IDBEventSink;
+
+        fn auto_empty_finally(self: &mut IDBEventSink);
     }
 
     unsafe extern "C++" {
@@ -820,6 +871,7 @@ mod ffix {
         include!("typeinf_extras.h");
         include!("ua_extras.h");
         include!("plugin_extras.h");
+        include!("netnode_extras.h");
 
         type c_short = autocxx::c_short;
         type c_int = autocxx::c_int;
@@ -1015,6 +1067,8 @@ mod ffix {
         unsafe fn idalib_inf_show_repeatables() -> bool;
         unsafe fn idalib_inf_show_all_comments() -> bool;
         unsafe fn idalib_inf_set_show_all_comments() -> bool;
+        unsafe fn idalib_inf_set_32bit(value: bool) -> bool;
+        unsafe fn idalib_inf_set_64bit(value: bool) -> bool;
         unsafe fn idalib_inf_hide_comments() -> bool;
         unsafe fn idalib_inf_show_src_linnum() -> bool;
         unsafe fn idalib_inf_test_mode() -> bool;
@@ -1128,6 +1182,25 @@ mod ffix {
         unsafe fn idalib_get_dword(ea: c_ulonglong) -> u32;
         unsafe fn idalib_get_qword(ea: c_ulonglong) -> u64;
         unsafe fn idalib_get_bytes(ea: c_ulonglong, buf: &mut Vec<u8>) -> Result<usize>;
+        unsafe fn idalib_get_loaded_bytes(
+            ea: c_ulonglong,
+            bytes: &mut Vec<u8>,
+            mask: &mut Vec<u8>,
+        ) -> isize;
+
+        unsafe fn idalib_synth_string_set_strings(
+            provider: u8,
+            ea: c_ulonglong,
+            strings: &[synth_string_data_t],
+        ) -> bool;
+
+        unsafe fn idalib_netnode_check(name: &str, create: bool, id: &mut u64) -> bool;
+
+        type idalib_idb_listener_t;
+
+        unsafe fn idalib_hook_idb_events(
+            sink: Box<IDBEventSink>,
+        ) -> UniquePtr<idalib_idb_listener_t>;
 
         unsafe fn idalib_get_input_file_path() -> String;
 
@@ -1177,7 +1250,6 @@ pub mod insn {
 
     use super::ea_t;
     use super::ffi::decode_insn;
-
     pub use super::ffix::idalib_print_insn_mnem;
     pub use super::pod::insn_t;
 
@@ -1227,7 +1299,8 @@ pub mod insn {
 pub mod func {
     pub use super::ffi::{
         add_func, calc_thunk_func_target, del_func, fc_block_type_t, func_t, gdl_graph_t, get_func,
-        get_func_num, get_func_qty, getn_func, lock_func, qbasic_block_t, qflow_chart_t,
+        get_func_num, get_func_qty, get_func_sp_delta, getn_func, lock_func, qbasic_block_t,
+        qflow_chart_t,
     };
     pub use super::ffix::{
         func_tail_t, idalib_func_flags, idalib_func_flow_chart, idalib_func_name,
@@ -1265,17 +1338,26 @@ pub mod segment {
     pub use super::ffi::{
         SEG_ABSSYM, SEG_BSS, SEG_CODE, SEG_COMM, SEG_DATA, SEG_GRP, SEG_IMEM, SEG_IMP,
         SEG_MAX_SEGTYPE_CODE, SEG_NORM, SEG_NULL, SEG_UNDF, SEG_XTRN, SEGPERM_EXEC, SEGPERM_MAXVAL,
-        SEGPERM_READ, SEGPERM_WRITE, get_fileregion_offset, get_segm_by_name, get_segm_qty, getnseg,
-        getseg, lock_segment,
-        saAbs, saGroup, saRel_MAX_ALIGN_CODE, saRel4K, saRel32Bytes, saRel64Bytes, saRel128Bytes,
-        saRel512Bytes, saRel1024Bytes, saRel2048Bytes, saRelByte, saRelDble, saRelPage, saRelPara,
-        saRelQword, saRelWord, segment_t,
+        SEGPERM_READ, SEGPERM_WRITE, get_fileregion_offset, get_segm_by_name, get_segm_qty,
+        getnseg, getseg, lock_segment, move_segm_code_t, rebase_program, saAbs, saGroup,
+        saRel_MAX_ALIGN_CODE, saRel4K, saRel32Bytes, saRel64Bytes, saRel128Bytes, saRel512Bytes,
+        saRel1024Bytes, saRel2048Bytes, saRelByte, saRelDble, saRelPage, saRelPara, saRelQword,
+        saRelWord, segment_t, set_segment_addressing,
     };
 
     pub use super::ffix::{
         idalib_segm_align, idalib_segm_bitness, idalib_segm_bytes, idalib_segm_name,
         idalib_segm_perm, idalib_segm_type,
     };
+
+    #[allow(non_camel_case_types)]
+    #[allow(non_upper_case_globals)]
+    #[allow(unused)]
+    mod __impl {
+        include!(concat!(env!("OUT_DIR"), "/segment.rs"));
+    }
+
+    pub use __impl::*;
 }
 
 pub mod bytes {
@@ -1286,7 +1368,8 @@ pub mod bytes {
         is_off, is_oword, is_qword, is_stkvar, is_strlit, is_word,
     };
     pub use super::ffix::{
-        idalib_get_byte, idalib_get_bytes, idalib_get_dword, idalib_get_qword, idalib_get_word,
+        idalib_get_byte, idalib_get_bytes, idalib_get_dword, idalib_get_loaded_bytes,
+        idalib_get_qword, idalib_get_word,
     };
 }
 
@@ -1326,8 +1409,44 @@ pub mod search {
 }
 
 pub mod strings {
-    pub use super::ffi::{build_strlist, clear_strlist, get_strlist_qty};
-    pub use super::ffix::{idalib_get_strlist_item_addr, idalib_get_strlist_item_length};
+    pub use super::ffi::{
+        build_strlist, clear_strlist, get_strlist_qty, synth_string_forget,
+        synth_string_register_provider,
+    };
+    pub use super::ffix::{
+        idalib_get_strlist_item_addr, idalib_get_strlist_item_length,
+        idalib_synth_string_set_strings, synth_string_data_t,
+    };
+
+    #[allow(non_camel_case_types)]
+    #[allow(non_upper_case_globals)]
+    #[allow(unused)]
+    mod __impl {
+        include!(concat!(env!("OUT_DIR"), "/strlist.rs"));
+    }
+
+    pub use __impl::*;
+}
+
+pub mod auto {
+    pub use super::ffi::{auto_is_ok, auto_mark_range};
+
+    #[allow(non_camel_case_types)]
+    #[allow(non_upper_case_globals)]
+    #[allow(unused)]
+    mod __impl {
+        include!(concat!(env!("OUT_DIR"), "/auto.rs"));
+    }
+
+    pub use __impl::*;
+}
+
+pub mod dbg {
+    pub use super::ffi::is_debugger_on;
+}
+
+pub mod netnode {
+    pub use super::ffix::idalib_netnode_check;
 }
 
 pub mod typeinf {

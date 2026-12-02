@@ -17,3 +17,11 @@ std::size_t idalib_get_bytes(ea_t ea, rust::Vec<rust::u8> &buf) {
     return 0;
   }
 }
+
+// Read bytes.size() bytes at ea, and set a bit in mask for each byte that has
+// a value. mask has (bytes.size() + 7) / 8 bytes, which start as zero. The
+// result is negative on failure; otherwise the mask tells which bytes are read.
+ssize_t idalib_get_loaded_bytes(ea_t ea, rust::Vec<rust::u8> &bytes,
+                                rust::Vec<rust::u8> &mask) {
+  return get_bytes(bytes.data(), bytes.size(), ea, GMB_READALL, mask.data());
+}

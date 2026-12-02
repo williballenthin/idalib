@@ -1,11 +1,11 @@
 // each test binary uses some of these items
 #![allow(dead_code)]
 
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use idalib::IDB;
+use idalib::{IDB, IDBOpenOptions};
 use tempfile::TempDir;
 
 pub const SAMPLE_DLL: &str = "sample.dll";
@@ -27,12 +27,22 @@ impl Deref for Opened {
     }
 }
 
+impl DerefMut for Opened {
+    fn deref_mut(&mut self) -> &mut IDB {
+        &mut self.idb
+    }
+}
+
 pub fn open(sample: &str) -> anyhow::Result<Opened> {
+    open_with(sample, &IDBOpenOptions::new())
+}
+
+pub fn open_with(sample: &str, options: &IDBOpenOptions) -> anyhow::Result<Opened> {
     let dir = TempDir::new()?;
     let dst = dir.path().join(sample);
     std::fs::copy(sample_path(sample), &dst)
         .with_context(|| format!("cannot copy sample: {sample}"))?;
-    let idb = IDB::open(&dst)?;
+    let idb = options.open(&dst)?;
     Ok(Opened { idb, _dir: dir })
 }
 

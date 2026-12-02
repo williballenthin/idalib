@@ -96,3 +96,48 @@ harness = false
 name = "test_signed_char"
 path = "tests/test_signed_char.rs"
 harness = false
+
+[[test]]
+name = "test_auto"
+path = "tests/test_auto.rs"
+harness = false
+
+[[test]]
+name = "test_rebase"
+path = "tests/test_rebase.rs"
+harness = false
+
+[[test]]
+name = "test_segment_bitness"
+path = "tests/test_segment_bitness.rs"
+harness = false
+
+[[test]]
+name = "test_sp_delta"
+path = "tests/test_sp_delta.rs"
+harness = false
+
+[[test]]
+name = "test_debugger"
+path = "tests/test_debugger.rs"
+harness = false
+
+[[test]]
+name = "test_netnode"
+path = "tests/test_netnode.rs"
+harness = false
+
+[[test]]
+name = "test_hooks"
+path = "tests/test_hooks.rs"
+harness = false
+
+[[test]]
+name = "test_synthetic_strings"
+path = "tests/test_synthetic_strings.rs"
+harness = false
+
+[[test]]
+name = "test_library"
+path = "tests/test_library.rs"
+harness = false

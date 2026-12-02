@@ -1,9 +1,11 @@
 use std::marker::PhantomData;
 
+use bitflags::bitflags;
+
 use crate::ffi::bytes::idalib_get_bytes;
 use crate::ffi::strings::{
-    build_strlist, clear_strlist, get_strlist_qty, idalib_get_strlist_item_addr,
-    idalib_get_strlist_item_length,
+    SYNTHSTR_NOCMT, SYNTHSTR_REPEATABLE, build_strlist, clear_strlist, get_strlist_qty,
+    idalib_get_strlist_item_addr, idalib_get_strlist_item_length, synth_string_data_t,
 };
 use crate::ffi::BADADDR;
 
@@ -11,6 +13,40 @@ use crate::idb::IDB;
 use crate::Address;
 
 pub type StringIndex = usize;
+
+bitflags! {
+    /// How the listing shows a [`SyntheticString`].
+    #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+    pub struct SyntheticStringFlags: u32 {
+        /// List it in the Strings window only, not as a comment in the listing.
+        const NO_COMMENT = SYNTHSTR_NOCMT as _;
+        /// Also show it at the instructions that refer to its address.
+        const REPEATABLE = SYNTHSTR_REPEATABLE as _;
+    }
+}
+
+/// A string that a plugin finds and IDA stores at an address, for example a string that the
+/// code builds on the stack. The Strings window lists it, and the listing shows it as a comment.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SyntheticString {
+    pub text: String,
+    pub flags: SyntheticStringFlags,
+    /// The instructions that use the finished string.
+    pub uses: Vec<Address>,
+    /// The instructions that build a part of the string.
+    pub parts: Vec<Address>,
+}
+
+impl SyntheticString {
+    pub(crate) fn to_ffi(&self) -> synth_string_data_t {
+        synth_string_data_t {
+            text: self.text.clone(),
+            flags: self.flags.bits(),
+            uses: self.uses.clone(),
+            parts: self.parts.clone(),
+        }
+    }
+}
 
 pub struct StringList<'a> {
     _marker: PhantomData<&'a IDB>,

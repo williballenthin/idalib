@@ -16,11 +16,21 @@ fn test_ostype_elf(idb: &IDB) {
     assert_eq!(idb.meta().ostype(), OSType::UNIX);
 }
 
+fn test_set_processor_mode(idb: &mut IDB) {
+    assert!(idb.meta().is_32bit_or_higher());
+    assert!(!idb.meta().is_64bit());
+    idb.meta_mut().set_64bit(true);
+    assert!(idb.meta().is_64bit());
+    idb.meta_mut().set_32bit_or_higher(false);
+    assert!(!idb.meta().is_32bit_or_higher());
+}
+
 fn main() -> anyhow::Result<()> {
     {
-        let idb = common::open(common::SAMPLE_DLL)?;
+        let mut idb = common::open(common::SAMPLE_DLL)?;
         test_image_base(&idb);
         test_ostype_dll(&idb);
+        test_set_processor_mode(&mut idb);
     }
     {
         let idb = common::open(common::SAMPLE_ELF)?;

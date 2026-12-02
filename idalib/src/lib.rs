@@ -77,15 +77,18 @@
 use std::marker::PhantomData;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+pub mod auto;
 pub mod bookmarks;
 pub mod decompiler;
 pub mod func;
+pub mod hooks;
 pub mod idb;
 pub mod import;
 pub mod insn;
 pub mod license;
 pub mod meta;
 pub mod name;
+pub mod netnode;
 pub mod plugin;
 pub mod processor;
 pub mod segment;
@@ -184,8 +187,13 @@ impl IDA {
     }
 
     pub fn msg(&self, message: impl AsRef<str>) -> Result<(), IDAError> {
-        unsafe { ffi::ida::msg(message) }
+        msg(message)
     }
+}
+
+/// Print a message to IDA's output. IDA must be started; the call is safe from any thread.
+pub fn msg(message: impl AsRef<str>) -> Result<(), IDAError> {
+    unsafe { ffi::ida::msg(message) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -223,13 +231,21 @@ pub fn init_library() -> &'static Mutex<()> {
     INIT.get_or_init(|| Mutex::new(()))
 }
 
+/// Start IDA. This panics when IDA does not start; [`try_init_library`] returns the error.
 #[cfg(not(feature = "plugin"))]
 pub fn init_library() -> &'static Mutex<()> {
-    INIT.get_or_init(|| {
-        force_batch_mode();
-        ffi::ida::init_library().expect("IDA initialised successfully");
-        Mutex::new(())
-    })
+    try_init_library().expect("IDA initialised successfully")
+}
+
+/// Start IDA, or return the error when it does not start. It must be called on the main thread.
+#[cfg(not(feature = "plugin"))]
+pub fn try_init_library() -> Result<&'static Mutex<()>, IDAError> {
+    if let Some(mutex) = INIT.get() {
+        return Ok(mutex);
+    }
+    force_batch_mode();
+    ffi::ida::init_library()?;
+    Ok(INIT.get_or_init(|| Mutex::new(())))
 }
 
 pub(crate) fn prepare_library() -> IDARuntimeHandle {

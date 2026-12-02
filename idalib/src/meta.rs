@@ -879,4 +879,14 @@ impl<'a> MetadataMut<'a> {
     pub fn set_show_hidden_segms(&mut self) -> bool {
         unsafe { idalib_inf_set_show_hidden_segms() }
     }
+
+    /// See [`Metadata::is_32bit_or_higher`].
+    pub fn set_32bit_or_higher(&mut self, value: bool) {
+        unsafe { idalib_inf_set_32bit(value) };
+    }
+
+    /// See [`Metadata::is_64bit`].
+    pub fn set_64bit(&mut self, value: bool) {
+        unsafe { idalib_inf_set_64bit(value) };
+    }
 }

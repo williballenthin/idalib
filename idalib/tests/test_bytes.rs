@@ -42,10 +42,20 @@ fn test_is_stkvar(idb: &IDB) {
     assert!(!flags.is_stkvar(1));
 }
 
+// .data is 0x1000 bytes long, and the file has the first 0x200 of them.
+fn test_get_loaded_bytes(idb: &IDB) {
+    let bytes = idb.get_loaded_bytes(0x10003000, 0x1000).unwrap();
+    assert_eq!(bytes.len(), 0x1000);
+    assert_eq!(bytes[..2], [Some(1), Some(0)]);
+    assert_eq!(bytes[0x1FF], Some(0));
+    assert!(bytes[0x200..].iter().all(Option::is_none));
+}
+
 fn main() -> anyhow::Result<()> {
     let idb = common::open(common::SAMPLE_DLL)?;
     test_get_byte(&idb);
     test_is_off(&idb);
     test_is_stkvar(&idb);
+    test_get_loaded_bytes(&idb);
     Ok(())
 }
