@@ -5,7 +5,8 @@ use bitflags::bitflags;
 use crate::ffi::bytes::idalib_get_bytes;
 use crate::ffi::strings::{
     SYNTHSTR_NOCMT, SYNTHSTR_REPEATABLE, build_strlist, clear_strlist, get_strlist_qty,
-    idalib_get_strlist_item_addr, idalib_get_strlist_item_length, synth_string_data_t,
+    idalib_get_strlist_item_addr, idalib_get_strlist_item_length,
+    idalib_get_strlist_item_synthetic_text, synth_string_data_t,
 };
 use crate::ffi::BADADDR;
 
@@ -67,7 +68,14 @@ impl<'a> StringList<'a> {
         unsafe { clear_strlist() }
     }
 
+    /// The text of the string. A string in the bytes of the database ends with its terminator;
+    /// a [`SyntheticString`] has no bytes, and its text is the one its provider stored.
     pub fn get_by_index(&self, index: StringIndex) -> Option<String> {
+        let mut text = String::new();
+        if unsafe { idalib_get_strlist_item_synthetic_text(index, &mut text) } {
+            return Some(text);
+        }
+
         let addr = self.get_address_by_index(index)?;
         let size = self.get_length_by_index(index);
 

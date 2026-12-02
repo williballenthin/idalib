@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nalt.hpp"
 #include "strlist.hpp"
 
 #include "cxx.h"
@@ -14,6 +15,18 @@ size_t idalib_get_strlist_item_length(size_t n) {
   string_info_t si;
   get_strlist_item(&si, n);
   return (size_t)si.length;
+}
+
+// The text of the string list item when it is a synthetic string, which has
+// no bytes in the database.
+bool idalib_get_strlist_item_synthetic_text(size_t n, rust::String &text) {
+  string_info_ex_t si;
+  if (!get_strlist_item_ex(&si, n) || !is_synth_strtype(si.type)) {
+    return false;
+  }
+  text = rust::String::lossy(si.synthetic_string.c_str(),
+                             si.synthetic_string.length());
+  return true;
 }
 
 #ifndef CXXBRIDGE1_STRUCT_synth_string_data_t

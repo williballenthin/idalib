@@ -5,12 +5,14 @@ use idalib::strings::SyntheticString;
 
 const PROVIDER: u8 = 0x80;
 
-// StringList reads the text of a string from the bytes of the database, and a synthetic string
-// has none, so only its address is compared.
-fn has_string_at(idb: &IDB, ea: u64) -> bool {
+fn get_strings_at(idb: &IDB, ea: u64) -> Vec<String> {
     let strings = idb.strings();
     strings.rebuild();
-    strings.iter().any(|(address, _)| address == ea)
+    strings
+        .iter()
+        .filter(|&(address, _)| address == ea)
+        .map(|(_, text)| text)
+        .collect()
 }
 
 fn test_synthetic_strings(idb: &mut IDB) {
@@ -22,10 +24,10 @@ fn test_synthetic_strings(idb: &mut IDB) {
     };
     idb.set_synthetic_strings(PROVIDER, 0x10001030, &[string])
         .unwrap();
-    assert!(has_string_at(idb, 0x10001030));
+    assert_eq!(get_strings_at(idb, 0x10001030), ["built on the stack"]);
 
     idb.forget_synthetic_strings(PROVIDER, 0x10001000..0x10002000);
-    assert!(!has_string_at(idb, 0x10001030));
+    assert!(get_strings_at(idb, 0x10001030).is_empty());
 }
 
 fn test_strings_that_do_not_fit(idb: &mut IDB) {
