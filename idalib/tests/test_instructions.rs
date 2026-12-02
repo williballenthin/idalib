@@ -26,8 +26,28 @@ fn test_instruction_mnemonics(idb: &IDB) {
     }
 }
 
+fn test_canonical_features(idb: &IDB) {
+    // mov eax, ecx
+    let insn = idb.insn_at(0x10001000).unwrap();
+    assert!(insn.modifies_operand(0));
+    assert!(!insn.modifies_operand(1));
+    assert!(!insn.breaks_flow());
+
+    // mov [eax], dl
+    let insn = idb.insn_at(0x10001008).unwrap();
+    assert!(insn.modifies_operand(0));
+    assert!(!insn.modifies_operand(1));
+
+    // retn 4
+    let insn = idb.insn_at(0x1000100A).unwrap();
+    assert!(insn.breaks_flow());
+    assert!(!insn.modifies_operand(0));
+    assert!(!insn.modifies_operand(usize::MAX));
+}
+
 fn main() -> anyhow::Result<()> {
     let idb = common::open(common::SAMPLE_DLL)?;
     test_instruction_mnemonics(&idb);
+    test_canonical_features(&idb);
     Ok(())
 }

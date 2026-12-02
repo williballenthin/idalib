@@ -1175,6 +1175,8 @@ mod ffix {
         unsafe fn idalib_ea2str(ea: c_ulonglong) -> String;
 
         unsafe fn idalib_print_insn_mnem(ea: c_ulonglong) -> String;
+        unsafe fn idalib_insn_breaks_flow(insn: *const insn_t) -> bool;
+        unsafe fn idalib_insn_modifies_operand(insn: *const insn_t, n: u32) -> bool;
 
         unsafe fn idalib_msg(msg: *const c_char);
 
@@ -1251,7 +1253,9 @@ pub mod insn {
 
     use super::ea_t;
     use super::ffi::decode_insn;
-    pub use super::ffix::idalib_print_insn_mnem;
+    pub use super::ffix::{
+        idalib_insn_breaks_flow, idalib_insn_modifies_operand, idalib_print_insn_mnem,
+    };
     pub use super::pod::insn_t;
 
     pub fn decode(ea: ea_t) -> Option<insn_t> {

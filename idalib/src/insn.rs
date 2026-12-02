@@ -3,7 +3,9 @@ use std::mem;
 use bitflags::bitflags;
 
 use crate::ffi::insn::insn_t;
-use crate::ffi::insn::idalib_print_insn_mnem;
+use crate::ffi::insn::{
+    idalib_insn_breaks_flow, idalib_insn_modifies_operand, idalib_print_insn_mnem,
+};
 use crate::ffi::insn::op::*;
 use crate::ffi::util::{is_basic_block_end, is_call_insn, is_indirect_jump_insn, is_ret_insn};
 
@@ -203,6 +205,21 @@ impl Insn {
 
     pub fn is_ret_with(&self, iri: IsReturnFlags) -> bool {
         unsafe { is_ret_insn(&self.inner, iri.bits()) }
+    }
+
+    /// Whether the instruction does not pass execution to the next instruction, such as a
+    /// return or an unconditional jump (`CF_STOP` of the processor module).
+    pub fn breaks_flow(&self) -> bool {
+        unsafe { idalib_insn_breaks_flow(&self.inner) }
+    }
+
+    /// Whether the instruction writes its operand `n` (`CF_CHG1` to `CF_CHG8` of the processor
+    /// module).
+    pub fn modifies_operand(&self, n: usize) -> bool {
+        let Ok(n) = u32::try_from(n) else {
+            return false;
+        };
+        unsafe { idalib_insn_modifies_operand(&self.inner, n) }
     }
 }
 
