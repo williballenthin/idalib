@@ -1,13 +1,11 @@
-use std::{fmt, mem};
+use std::mem;
 
 use bitflags::bitflags;
 
 use crate::ffi::insn::insn_t;
 use crate::ffi::insn::idalib_print_insn_mnem;
 use crate::ffi::insn::op::*;
-use crate::ffi::util::{
-    idalib_get_insn_operand, is_basic_block_end, is_call_insn, is_indirect_jump_insn, is_ret_insn,
-};
+use crate::ffi::util::{is_basic_block_end, is_call_insn, is_indirect_jump_insn, is_ret_insn};
 
 pub use crate::ffi::insn::{arm, mips, x86};
 
@@ -23,18 +21,19 @@ pub struct Insn {
 }
 
 #[derive(Clone, Copy)]
+#[repr(transparent)]
 pub struct Operand {
     inner: op_t,
-    ea: Address,
 }
 
-impl fmt::Display for Operand {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let text = unsafe {
-            idalib_get_insn_operand(self.ea.into(), autocxx::c_int(self.inner.n as i32))
-        };
-        f.write_str(&text)
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum X86SegmentRegister {
+    Es,
+    Cs,
+    Ss,
+    Ds,
+    Fs,
+    Gs,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -147,14 +146,24 @@ impl Insn {
         if s.is_empty() { None } else { Some(s) }
     }
 
+    pub(crate) fn x86_segment_prefix(&self) -> Option<X86SegmentRegister> {
+        let insn = &self.inner as *const insn_t;
+        match unsafe { crate::ffi::x86::idalib_x86_segment_prefix(insn) }.0 {
+            1 => Some(X86SegmentRegister::Es),
+            2 => Some(X86SegmentRegister::Cs),
+            3 => Some(X86SegmentRegister::Ss),
+            4 => Some(X86SegmentRegister::Ds),
+            5 => Some(X86SegmentRegister::Fs),
+            6 => Some(X86SegmentRegister::Gs),
+            _ => None,
+        }
+    }
+
     pub fn operand(&self, n: usize) -> Option<Operand> {
         let op = self.inner.ops.get(n)?;
 
         if op.type_ != o_void {
-            Some(Operand {
-                inner: *op,
-                ea: self.inner.ea,
-            })
+            Some(Operand { inner: *op })
         } else {
             None
         }

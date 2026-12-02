@@ -36,7 +36,7 @@ use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2r
 use crate::ffi::xref::{xrefblk_t, xrefblk_t_first_from, xrefblk_t_first_to};
 use crate::func::{Function, FunctionId};
 use crate::import::ImportIterator;
-use crate::insn::{Insn, Register};
+use crate::insn::{Insn, Register, X86SegmentRegister};
 use crate::meta::{Metadata, MetadataMut};
 use crate::name::NameList;
 use crate::plugin::Plugin;
@@ -330,6 +330,15 @@ impl IDB {
     pub fn insn_at(&self, ea: Address) -> Option<Insn> {
         let insn = decode(ea.into())?;
         Some(Insn::from_repr(insn))
+    }
+
+    /// The segment register that an x86 instruction prefix selects, such as `fs` in
+    /// `mov eax, fs:30h`. Returns `None` on other processors.
+    pub fn x86_segment_prefix(&self, insn: &Insn) -> Option<X86SegmentRegister> {
+        if !self.processor().family().is_386() {
+            return None;
+        }
+        insn.x86_segment_prefix()
     }
 
     pub fn decompile<'a>(&'a self, f: &Function<'a>) -> Result<CFunction<'a>, IDAError> {

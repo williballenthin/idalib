@@ -811,6 +811,7 @@ mod ffix {
         include!("nalt_extras.h");
         include!("ph_extras.h");
         include!("name_extras.h");
+        include!("insn_extras.h");
         include!("segm_extras.h");
         include!("search_extras.h");
         include!("strings_extras.h");
@@ -836,6 +837,7 @@ mod ffix {
         type qflow_chart_t = super::ffi::qflow_chart_t;
         type qbasic_block_t = super::ffi::qbasic_block_t;
         type segment_t = super::ffi::segment_t;
+        type insn_t = super::pod::insn_t;
 
         // cfuncptr_t
         type qrefcnt_t_cfunc_t_AutocxxConcrete = super::ffi::qrefcnt_t_cfunc_t_AutocxxConcrete;
@@ -1076,8 +1078,7 @@ mod ffix {
         unsafe fn idalib_ph_long_name(ph: *const processor_t) -> String;
         unsafe fn idalib_is_thumb_at(ph: *const processor_t, ea: c_ulonglong) -> bool;
 
-        unsafe fn idalib_get_insn_operand(ea: c_ulonglong, n: c_int) -> String;
-        unsafe fn idalib_tag_remove(input: &str) -> String;
+        unsafe fn idalib_x86_segment_prefix(insn: *const insn_t) -> c_int;
 
         unsafe fn idalib_qflow_graph_getn_block(
             f: *const qflow_chart_t,
@@ -1326,9 +1327,6 @@ pub mod util {
     pub use super::ffi::{
         get_imagebase, is_align_insn, is_basic_block_end, is_call_insn, is_indirect_jump_insn,
         is_ret_insn, next_head, prev_head, str2reg,
-    };
-    pub use super::ffix::{
-        idalib_get_insn_operand, idalib_tag_remove,
     };
 }
 
@@ -1585,4 +1583,8 @@ pub mod ida {
             Err(IDAError::GetVersion)
         }
     }
+}
+
+pub mod x86 {
+    pub use super::ffix::idalib_x86_segment_prefix;
 }
