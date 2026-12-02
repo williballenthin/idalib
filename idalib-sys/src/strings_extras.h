@@ -61,3 +61,22 @@ bool idalib_synth_string_set_strings(
   }
   return synth_string_set_strings(provider, ea, out);
 }
+
+// kind: 0 for STRTYPE_C, 1 for STRTYPE_C_16, 2 for STRTYPE_C_32
+bool idalib_get_strlit_contents(ea_t ea, uint8_t kind, rust::String &text) {
+  int32 strtype;
+  switch (kind) {
+    case 0: strtype = STRTYPE_C; break;
+    case 1: strtype = STRTYPE_C_16; break;
+    case 2: strtype = STRTYPE_C_32; break;
+    default: return false;
+  }
+  // as IDAPython's get_strlit_contents(ea, -1, strtype): IDA chooses the length
+  size_t len = size_t(-1);
+  qstring buf;
+  if (get_strlit_contents(&buf, ea, len, strtype) < 0) {
+    return false;
+  }
+  text = rust::String(buf.c_str(), buf.length());
+  return true;
+}

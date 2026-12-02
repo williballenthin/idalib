@@ -100,6 +100,7 @@ pub use idalib_sys as ffi;
 
 pub use ffi::IDAError;
 pub use idb::IDB;
+pub use strings::StringType;
 #[cfg(not(feature = "plugin"))]
 pub use idb::IDBOpenOptions;
 pub use license::{LicenseId, is_valid_license, license_id};

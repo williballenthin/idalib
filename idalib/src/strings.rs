@@ -15,6 +15,28 @@ use crate::Address;
 
 pub type StringIndex = usize;
 
+/// The encoding of a string literal that ends with a NUL character.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum StringType {
+    /// 8-bit characters (`STRTYPE_C`).
+    C,
+    /// 16-bit characters (`STRTYPE_C_16`).
+    C16,
+    /// 32-bit characters (`STRTYPE_C_32`).
+    C32,
+}
+
+impl StringType {
+    pub(crate) fn kind(self) -> u8 {
+        match self {
+            StringType::C => 0,
+            StringType::C16 => 1,
+            StringType::C32 => 2,
+        }
+    }
+}
+
 bitflags! {
     /// How the listing shows a [`SyntheticString`].
     #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

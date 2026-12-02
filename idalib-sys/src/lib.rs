@@ -1171,6 +1171,7 @@ mod ffix {
         unsafe fn idalib_get_strlist_item_addr(index: usize) -> c_ulonglong;
         unsafe fn idalib_get_strlist_item_length(index: usize) -> usize;
         unsafe fn idalib_get_strlist_item_synthetic_text(index: usize, text: &mut String) -> bool;
+        unsafe fn idalib_get_strlit_contents(ea: c_ulonglong, kind: u8, text: &mut String) -> bool;
 
         unsafe fn idalib_ea2str(ea: c_ulonglong) -> String;
 
@@ -1420,8 +1421,8 @@ pub mod strings {
     };
     pub use super::ffix::{
         idalib_get_strlist_item_addr, idalib_get_strlist_item_length,
-        idalib_get_strlist_item_synthetic_text, idalib_synth_string_set_strings,
-        synth_string_data_t,
+        idalib_get_strlist_item_synthetic_text, idalib_get_strlit_contents,
+        idalib_synth_string_set_strings, synth_string_data_t,
     };
 
     #[allow(non_camel_case_types)]

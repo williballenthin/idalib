@@ -43,7 +43,8 @@ use crate::ffi::segment::{
     rebase_program, set_segment_addressing,
 };
 use crate::ffi::strings::{
-    idalib_synth_string_set_strings, synth_string_forget, synth_string_register_provider,
+    idalib_get_strlit_contents, idalib_synth_string_set_strings, synth_string_forget,
+    synth_string_register_provider,
 };
 use crate::ffi::typeinf::{idalib_format_cfunc_decls, idalib_format_decls};
 use crate::ffi::util::{get_imagebase, is_align_insn, next_head, prev_head, str2reg};
@@ -58,7 +59,7 @@ use crate::netnode::NetNode;
 use crate::plugin::Plugin;
 use crate::processor::Processor;
 use crate::segment::{MoveSegmentFlags, Segment, SegmentId};
-use crate::strings::{StringList, SyntheticString};
+use crate::strings::{StringList, StringType, SyntheticString};
 use crate::typeinf::FormatDeclsOptions;
 use crate::xref::{XRef, XRefQuery};
 use crate::{Address, AddressFlags, IDAError, IDARuntimeHandle, prepare_library};
@@ -669,6 +670,17 @@ impl IDB {
 
     pub fn strings(&self) -> StringList<'_> {
         StringList::new(self)
+    }
+
+    /// The text of the string literal at `ea`, decoded as `string_type`, as UTF-8 and without
+    /// its NUL terminator. IDA chooses the length, as for IDAPython's
+    /// `get_strlit_contents(ea, -1, string_type)`: where IDA defined a string item at `ea`, it
+    /// reads the bytes of that item, so a UTF-16 string read as [`StringType::C`] gives its
+    /// text. Returns `None` when IDA finds no string at `ea`.
+    pub fn string_literal_at(&self, ea: Address, string_type: StringType) -> Option<String> {
+        let mut text = String::new();
+        unsafe { idalib_get_strlit_contents(ea.into(), string_type.kind(), &mut text) }
+            .then_some(text)
     }
 
     pub fn names(&self) -> crate::name::NameList<'_> {
