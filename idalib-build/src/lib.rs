@@ -11,7 +11,7 @@ fn target_arch() -> String {
     env::var("CARGO_CFG_TARGET_ARCH").expect("CARGO_CFG_TARGET_ARCH should be set")
 }
 
-/// Returns the install directory that `ida-config.json` names (`Paths.ida-install-dir`), as
+/// Returns the install directory in `Paths.ida-install-dir` of `ida-config.json`, as
 /// `hcli ida set-default` writes it. The file is in the first directory of `$IDAUSR` that has
 /// one, or else in the default user directory. The installation runs on the build host, so this
 /// returns `None` when the target is another OS.
@@ -58,9 +58,9 @@ fn ida_config_install_dir() -> Option<PathBuf> {
     }
     if !path.is_dir() {
         println!(
-            "cargo::warning={} names the IDA installation {}, which does not exist",
-            config_path.display(),
-            path.display()
+            "cargo::warning=the IDA installation {} in {} does not exist",
+            path.display(),
+            config_path.display()
         );
         return None;
     }
