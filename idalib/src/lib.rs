@@ -176,6 +176,13 @@ impl<'a> AddressFlags<'a> {
     pub fn is_stkvar(&self, n: usize) -> bool {
         unsafe { ffi::bytes::is_stkvar(self.flags, (n as i32).into()) }
     }
+
+    /// Whether the address has a name that is not one IDA made itself: a name from the loader,
+    /// such as a symbol name, or from the user. A dummy name such as `sub_401000` and an
+    /// automatic name such as `aHello` for a string are not.
+    pub fn has_user_name(&self) -> bool {
+        unsafe { ffi::bytes::has_user_name(self.flags) }
+    }
 }
 
 pub struct IDA;
