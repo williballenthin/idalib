@@ -1199,6 +1199,8 @@ mod ffix {
         ) -> bool;
 
         unsafe fn idalib_netnode_check(name: &str, create: bool, id: &mut u64) -> bool;
+        unsafe fn idalib_netnode_valobj(id: u64, buf: &mut Vec<u8>) -> bool;
+        unsafe fn idalib_netnode_supval(id: u64, index: u64, tag: u8, buf: &mut Vec<u8>) -> bool;
 
         type idalib_idb_listener_t;
 
@@ -1453,7 +1455,7 @@ pub mod dbg {
 }
 
 pub mod netnode {
-    pub use super::ffix::idalib_netnode_check;
+    pub use super::ffix::{idalib_netnode_check, idalib_netnode_supval, idalib_netnode_valobj};
 }
 
 pub mod typeinf {
