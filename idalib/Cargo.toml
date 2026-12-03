@@ -128,6 +128,11 @@ path = "tests/test_netnode.rs"
 harness = false
 
 [[test]]
+name = "test_comments"
+path = "tests/test_comments.rs"
+harness = false
+
+[[test]]
 name = "test_hooks"
 path = "tests/test_hooks.rs"
 harness = false

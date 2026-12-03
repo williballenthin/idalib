@@ -14,7 +14,9 @@ use crate::decompiler::CFunction;
 use crate::ffi::BADADDR;
 use crate::ffi::auto::{auto_is_ok, auto_mark_range};
 use crate::ffi::bytes::*;
-use crate::ffi::comments::{append_cmt, idalib_get_cmt, set_cmt};
+use crate::ffi::comments::{
+    E_NEXT, E_PREV, append_cmt, idalib_get_cmt, idalib_get_extra_cmt, set_cmt,
+};
 use crate::ffi::conversions::idalib_ea2str;
 use crate::ffi::dbg::is_debugger_on;
 use crate::ffi::entry::{
@@ -536,6 +538,27 @@ impl IDB {
         let s = unsafe { idalib_get_func_cmt(f.as_ptr() as _, rptble) }.ok()?;
 
         if s.is_empty() { None } else { Some(s) }
+    }
+
+    /// The anterior extra comment lines at `ea`, which IDA shows before the item, in order and
+    /// up to the first missing line.
+    pub fn anterior_comments(&self, ea: Address) -> Vec<String> {
+        self.extra_comments(ea, E_PREV)
+    }
+
+    /// The posterior extra comment lines at `ea`, which IDA shows after the item, in order and
+    /// up to the first missing line.
+    pub fn posterior_comments(&self, ea: Address) -> Vec<String> {
+        self.extra_comments(ea, E_NEXT)
+    }
+
+    fn extra_comments(&self, ea: Address, first: i32) -> Vec<String> {
+        (first..first + (E_NEXT - E_PREV))
+            .map_while(|what| {
+                let mut line = String::new();
+                unsafe { idalib_get_extra_cmt(ea.into(), what, &mut line) }.then_some(line)
+            })
+            .collect()
     }
 
     pub fn set_cmt(&self, ea: Address, comm: impl AsRef<str>) -> Result<(), IDAError> {

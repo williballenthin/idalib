@@ -388,6 +388,8 @@ include_cpp! {
     // comments
     generate!("set_cmt")
     generate!("append_cmt")
+    generate!("E_PREV")
+    generate!("E_NEXT")
 
     // strings
     generate!("build_strlist")
@@ -1152,6 +1154,7 @@ mod ffix {
         unsafe fn idalib_segm_type(s: *const segment_t) -> u8;
 
         unsafe fn idalib_get_cmt(ea: c_ulonglong, rptble: bool) -> String;
+        unsafe fn idalib_get_extra_cmt(ea: c_ulonglong, what: i32, line: &mut String) -> bool;
 
         unsafe fn idalib_bookmarks_t_mark(
             ea: c_ulonglong,
@@ -1397,8 +1400,8 @@ pub mod xref {
 }
 
 pub mod comments {
-    pub use super::ffi::{append_cmt, set_cmt};
-    pub use super::ffix::idalib_get_cmt;
+    pub use super::ffi::{E_NEXT, E_PREV, append_cmt, set_cmt};
+    pub use super::ffix::{idalib_get_cmt, idalib_get_extra_cmt};
 }
 
 pub mod conversions {
