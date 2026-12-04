@@ -37,9 +37,29 @@ impl From<LicenseId> for [u8; 6] {
     }
 }
 
+/// Whether the active license is usable. Outside a plugin, this borrows a license when IDA holds
+/// none, which a program must do before it opens a database. A plugin never borrows: inside a
+/// running IDA, the license is IDA's to get.
 pub fn is_valid_license() -> bool {
     init_library();
-    ffi::ida::is_license_valid()
+    if cfg!(feature = "plugin") {
+        ffi::ida::is_license_usable()
+    } else {
+        ffi::ida::is_license_valid()
+    }
+}
+
+/// Whether the active license is usable and has the add-on with the product code `add_on`, such
+/// as `"HEXX64"` or `"LUMINA"`, in its activation period. Product codes are case sensitive.
+pub fn has_valid_add_on(add_on: impl AsRef<str>) -> bool {
+    init_library();
+    ffi::ida::license_has_add_on(add_on.as_ref())
+}
+
+/// The product codes of the add-ons of the active license that are in their activation period.
+pub fn valid_add_ons() -> Vec<String> {
+    init_library();
+    ffi::ida::license_add_ons()
 }
 
 pub fn license_id() -> Result<LicenseId, IDAError> {

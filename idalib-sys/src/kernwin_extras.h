@@ -67,6 +67,23 @@ bool idalib_is_decompiler_available() {
   return License().decompiler_available();
 }
 
+// License().valid() without the borrow of idalib_check_license(), for a
+// plugin: inside a running IDA, the license is IDA's to get.
+bool idalib_license_valid() { return License().valid(); }
+
+bool idalib_license_has_add_on(rust::Str name) {
+  qstring add_on(name.data(), name.size());
+  return License().has_add_on(add_on.c_str());
+}
+
+rust::Vec<rust::String> idalib_license_add_ons() {
+  rust::Vec<rust::String> out;
+  for (const auto &add_on : License().add_ons()) {
+    out.push_back(rust::String(add_on.c_str(), add_on.length()));
+  }
+  return out;
+}
+
 bool idalib_get_license_id(std::array<uint8_t, 6> &id) {
   if (!idalib_check_license()) {
     return false;

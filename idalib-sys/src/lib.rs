@@ -920,6 +920,9 @@ mod ffix {
         unsafe fn idalib_check_license() -> bool;
         unsafe fn idalib_get_license_id(id: &mut [u8; 6]) -> bool;
         unsafe fn idalib_is_decompiler_available() -> bool;
+        unsafe fn idalib_license_valid() -> bool;
+        unsafe fn idalib_license_has_add_on(name: &str) -> bool;
+        unsafe fn idalib_license_add_ons() -> Vec<String>;
 
         // NOTE: we can't use uval_t here due to it resolving to c_ulonglong,
         // which causes `verify_extern_type` to fail...
@@ -1515,6 +1518,34 @@ pub mod ida {
         );
 
         unsafe { ffix::idalib_check_license() }
+    }
+
+    /// Whether the active license is usable, without an attempt to borrow one.
+    pub fn is_license_usable() -> bool {
+        assert!(
+            is_main_thread(),
+            "IDA cannot function correctly when not running on the main thread"
+        );
+
+        unsafe { ffix::idalib_license_valid() }
+    }
+
+    pub fn license_has_add_on(name: &str) -> bool {
+        assert!(
+            is_main_thread(),
+            "IDA cannot function correctly when not running on the main thread"
+        );
+
+        !name.contains('\0') && unsafe { ffix::idalib_license_has_add_on(name) }
+    }
+
+    pub fn license_add_ons() -> Vec<String> {
+        assert!(
+            is_main_thread(),
+            "IDA cannot function correctly when not running on the main thread"
+        );
+
+        unsafe { ffix::idalib_license_add_ons() }
     }
 
     pub fn is_decompiler_available() -> bool {

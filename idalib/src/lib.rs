@@ -103,7 +103,7 @@ pub use idb::IDB;
 pub use strings::StringType;
 #[cfg(not(feature = "plugin"))]
 pub use idb::IDBOpenOptions;
-pub use license::{LicenseId, is_valid_license, license_id};
+pub use license::{LicenseId, has_valid_add_on, is_valid_license, license_id, valid_add_ons};
 #[cfg(feature = "plugin")]
 pub use plugin::{IDAPlugin, PluginFlags};
 

@@ -83,6 +83,11 @@ path = "tests/test_segments.rs"
 harness = false
 
 [[test]]
+name = "test_license"
+path = "tests/test_license.rs"
+harness = false
+
+[[test]]
 name = "test_metadata"
 path = "tests/test_metadata.rs"
 harness = false
